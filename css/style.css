@@ -690,6 +690,17 @@ body.reduce .big-text { animation: none !important; }
 .chips span { font-size: 12px; font-weight: 900; white-space: nowrap; color: #fff; background: rgba(11,11,12,.86); border: 1.5px solid var(--orange); border-radius: 999px; padding: 2px 9px; }
 .chips .pass { border-color: #77777f; }
 .chips b { color: var(--orange-l); font-size: 15px; font-variant-numeric: tabular-nums; }
+/* 連続（落とさずに当てた回数）：点は次の段階まで。段階で縁の色が変わる */
+.chips { max-width: 100%; justify-content: center; }
+.chips .streak { display: flex; align-items: center; gap: 4px; border-color: #77777f; }
+.chips .streak em { display: flex; gap: 3px; } .chips .streak i { width: 6px; height: 6px; border-radius: 50%; background: #55555c; } .chips .streak i.on { background: var(--orange-l); }
+.chips .s2 { border-color: var(--orange-l); } .chips .s3 { border-color: #FF4A1C; } .chips .s3 b { color: #FF8152; }
+.chips .s4 { border-color: transparent; background: linear-gradient(#0f0f10, #0f0f10) padding-box, linear-gradient(90deg, #FF6A60, #FFB052, #F4F06A, #5CE584, #5CB8FF, #C48AFF) border-box; } .chips .s4 b { color: #fff; }
+.chips:has(span:nth-child(3)) span { font-size: 11px; padding: 2px 6px; } .chips:has(span:nth-child(3)) b { font-size: 13px; } .chips:has(span:nth-child(3)) { gap: 3px; }
+/* 連続の掛け声（小さめ） */
+.bt-streak { letter-spacing: .03em; text-shadow: 0 3px 0 #000, 0 0 14px #000; } .bt-s2 { color: var(--orange-l); } .bt-s3 { color: #FF6A34; }
+.bt-s4 .bt-main { padding: 0 6px; text-shadow: none; -webkit-text-stroke: 0; color: transparent; background: linear-gradient(90deg, #FF6A60, #FFB052, #F4F06A, #5CE584, #5CB8FF, #C48AFF); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 2px 0 #000) drop-shadow(0 0 4px #000); }
+.howto-fire { color: var(--orange-l); font-weight: 800; } @media (max-width: 370px) { .howto-fire { font-size: 13.5px; white-space: nowrap; } }
 .launch-hint { position: absolute; right: 13%; bottom: 17%; padding: 8px 12px; border-radius: 12px; font-size: 14px; font-weight: 900; line-height: 1.35; text-align: center; color: #fff; background: rgba(237,109,0,.95); border: 2px solid #fff; pointer-events: none; animation: nudgeR 1.4s ease-in-out infinite; }
 .guide { position: absolute; left: 50%; top: 66.5%; transform: translate(-50%, -50%); padding: 7px 16px 8px; border-radius: 14px; background: rgba(11,11,12,.66); color: #fff; font-size: 17px; font-weight: 900; line-height: 1.35; text-align: center; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .35s ease-out; }
 .guide.on { opacity: 1; }

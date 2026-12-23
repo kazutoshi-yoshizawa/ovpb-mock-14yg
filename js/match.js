@@ -14,6 +14,16 @@
   var FLY_MS = { three: 620, dunk: 520, balto: 420 }, NET_MS = 520;
   var RELAUNCH = { turnover: 900, retry: 450, quick: 250 };   // 落ちてから、次のボールがランチャーに出るまで
 
+  /* 「連続」：ボールを落とさずに当てた回数（見た目と音だけに使う。得点・ボールの動きには関係しない）。at 回からその段階になる */
+  M.STREAK_STEPS = [{ at: 3, call: "HEAT UP!" }, { at: 6, call: "ON FIRE!" }, { at: 10, call: "UNSTOPPABLE!" }];
+  /** n 回のときの段階（1〜4）。filled／span：次の段階までの、たまった数・必要な数（いちばん上なら span 0） */
+  M.streakStep = function (n) {
+    var i = 0;
+    while (i < M.STREAK_STEPS.length && n >= M.STREAK_STEPS[i].at) i++;
+    var cur = M.STREAK_STEPS[i - 1], nx = M.STREAK_STEPS[i], from = cur ? cur.at : 0;
+    return { stage: i + 1, call: cur ? cur.call : null, filled: nx ? n - from : 0, span: nx ? nx.at - from : 0 };
+  };
+
   M.create = function (o) {
     var rng = o.rng || L.rng(o.seed);
     var m = {
@@ -23,7 +33,8 @@
       half: 1, time: L.HALF_MS, frozen: true, timeline: [], clock: 0,
       queue: [],               // これからランチャーに出るボール [{ at, auto }]
       lane: null,              // ランチャーにあるボール { ball, wait, charge, charging, auto }
-      balto: [L.P.BALTO_PER_HALF, L.P.BALTO_PER_HALF], events: [], acc: 0, overT: 0
+      balto: [L.P.BALTO_PER_HALF, L.P.BALTO_PER_HALF], events: [], acc: 0, overT: 0,
+      streak: { n: 0, stage: 1 }   // 連続（台の上のボール全部で 1 つ）
     };
     m.baltoLeft = L.P.BALTO_PER_HALF;
     ["startHalf", "update", "nextHalf", "active", "launch"].forEach(function (k) { m[k] = API[k].bind(null, m); });
@@ -35,12 +46,24 @@
   function enqueue(m, delay, auto) { m.queue.push({ at: m.clock + delay, auto: !!auto }); }
   function removeBall(m, b) { m.world.balls = m.world.balls.filter(function (x) { return x !== b; }); }
 
+  /** 選手・的・HC・応援レーン・シュートのたびに 1 つ数える。b：当たったボール */
+  function addStreak(m, b) {
+    var k = m.streak, st = M.streakStep(++k.n), up = st.stage > k.stage;
+    k.stage = st.stage;
+    if (up) emit(m, { t: "streakup", stage: st.stage, n: k.n, call: st.call, x: b.x, y: b.y });
+  }
+  function endStreak(m, b) {
+    var k = m.streak;
+    if (k.n) emit(m, { t: "streakend", stage: k.stage, n: k.n, x: b.x, y: b.y });
+    m.streak = { n: 0, stage: 1 };
+  }
+
   var API = {
     active: active,
     startHalf: function (m, half) {
       m.half = half; m.time = L.HALF_MS; m.phase = "play"; m.frozen = true; m.overT = 0;
       m.world.balls = []; m.queue = []; m.lane = null; m.baltoLeft = L.P.BALTO_PER_HALF;
-      m.score.over = false; m.score.half = half;
+      m.score.over = false; m.score.half = half; m.streak = { n: 0, stage: 1 };
       enqueue(m, 0, false);
     },
     nextHalf: function (m, lineup) { L.nextHalf(m.score, lineup); },
@@ -114,11 +137,11 @@
       if (h.t === "circle" && h.kind === "post") {
         if (m.clock - (h.ball.touch["p" + h.i] || -999) < 90) return;       // 同じ所の二度打ちを数えない
         h.ball.touch["p" + h.i] = m.clock; h.ball.lastPost = h.i;
-        var ev = L.hitPost(s, h.i); ev.x = h.x; ev.y = h.y; emit(m, ev); after(m, ev);
+        var ev = L.hitPost(s, h.i); ev.x = h.x; ev.y = h.y; emit(m, ev); after(m, ev); addStreak(m, h.ball);
       } else if (h.t === "circle" && h.kind === "hc") {
         if (m.clock - (m.hcAt || -9999) < 700) return;
         m.hcAt = m.clock;
-        var e2 = L.hitHC(s); emit(m, e2); after(m, e2);
+        var e2 = L.hitHC(s); emit(m, e2); after(m, e2); addStreak(m, h.ball);
       } else emit(m, { t: "bump", what: h.t === "circle" ? h.kind : h.t === "wall" ? h.kind : h.t, v: h.v, x: h.x, y: h.y, active: h.active });
     });
   }
@@ -132,7 +155,7 @@
       var ln = T.lanes[i];
       if (Math.abs(b.x - ln.x) < T.LANE_HALF && crossedY(ln.y) && m.clock - (b.touch["l" + i] || -9999) > 600) {
         b.touch["l" + i] = m.clock;
-        var e = L.passLane(s, i); emit(m, e); if (e.cheer) emit(m, { t: "cheer" }); after(m, e);
+        var e = L.passLane(s, i); emit(m, e); if (e.cheer) emit(m, { t: "cheer" }); after(m, e); addStreak(m, b);
       }
     }
     // V・I・K・E・S の的
@@ -143,6 +166,7 @@
         b.vx *= 0.92; b.vy *= 0.92;
         emit(m, e3); after(m, e3);
         if (e3.fast) startFast(m);
+        addStreak(m, b);
       }
     }
     // シュート
@@ -186,7 +210,7 @@
     b.fly = { kind: "net", t: 0, dur: NET_MS, done: function () {
       b.held = false; b.vx = (m.rng() < 0.5 ? -1 : 1) * (130 + m.rng() * 90); b.vy = 20; b.y = T.GOAL.y + 14; b.track = null;
     } };
-    emit(m, ev); after(m, ev);
+    emit(m, ev); after(m, ev); addStreak(m, b);
   }
 
   /* ---------- 落ちた・助ける ---------- */
@@ -210,7 +234,7 @@
       s.counts.retry++; m.frozen = true; enqueue(m, RELAUNCH.retry, true);
       return emit(m, { t: "retry", x: b.x });
     }
-    emit(m, L.turnover(s)); enqueue(m, RELAUNCH.turnover, false);
+    emit(m, L.turnover(s)); endStreak(m, b); enqueue(m, RELAUNCH.turnover, false);
   }
   function startFast(m) {
     emit(m, { t: "fast" });

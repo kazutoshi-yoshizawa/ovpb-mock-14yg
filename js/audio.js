@@ -669,6 +669,14 @@
           [74, 78, 81, 86].forEach(function (n, i) { E.stab(t + 0.16 + i * 0.09, [n, n + 4], 1, 0.16, true); }); E.cheer(t + 0.2, 1.8, 0.13, o);
           break;
         case "balto": E.osc("sine", 110, t, 0.003, 0.4, 0.2, o, 55); [67, 74, 79].forEach(function (n, i) { E.osc("square", midi(n), t + 0.06 + i * 0.06, 0.004, 0.07, 0.12); }); E.cheer(t + 0.1, 0.8, 0.09, o); break;
+        case "streakup": { // 連続の段階が上がった（2：光／3：炎／4：虹）。上がるほど高く、長い
+          var sn = [[69, 74, 78], [74, 78, 81, 86], [78, 81, 86, 90, 93, 98]][Math.max(0, Math.min(2, (arg || 2) - 2))];
+          sn.forEach(function (n, i) { E.osc("triangle", midi(n), t + i * 0.06, 0.004, 0.15, 0.2); });
+          if (arg >= 3) E.bandNoise(t, 0.12, 0.16, 0.3, 420, 0.8, null, 2600);                                       // ボッと燃える
+          if (arg >= 4) sn.slice(-3).forEach(function (n, i) { E.osc("sine", midi(n + 12), t + 0.34 + i * 0.07, 0.004, 0.06, 0.35); });
+          break;
+        }
+        case "streakend": E.bandNoise(t, 0.02, 0.09, 0.4, 1800, 0.7, null, 260); break;                              // しゅっと消える
         case "drop": E.osc("sine", 300, t, 0.005, 0.12, 0.25, o, 110); break;
         case "turnover": E.osc("sine", 330, t, 0.005, 0.16, 0.4, o, 105); E.aww(t + 0.1, 0.1, o); break;
         case "retry": E.osc("triangle", midi(72), t, 0.004, 0.14, 0.1); E.osc("triangle", midi(79), t + 0.1, 0.004, 0.14, 0.18); break;

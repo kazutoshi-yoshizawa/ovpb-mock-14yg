@@ -88,7 +88,7 @@ function playMatch(kind, seed, counts) {
   const rng = L.rng(seed), five = L.pickFive(MEMBERS, counts, rng), crew = L.pickCrew(MEMBERS, counts, rng);
   five.forEach(x => counts[x.id] = (counts[x.id] || 0) + 1);
   const m = M.create({ lineup: five.map(x => x.id), crew: crew.map(x => x.id), rng });
-  const pl = player(kind, rng), hcAt = {}, info = { nudge: 0, real: 0, slot: [0, 0, 0, 0, 0], over: 0, out: 0 };
+  const pl = player(kind, rng), hcAt = {}, info = { nudge: 0, real: 0, slot: [0, 0, 0, 0, 0], over: 0, out: 0, up: [0, 0, 0, 0, 0], at: [0, 0, 0, 0, 0], runs: [] };   // up・at：連続の各段階（2〜4）に上がった回数・各段階にいた時間、runs：途切れるまでの連続の回数
   let now = 0;
   for (let half = 1; half <= 2; half++) {
     if (half === 2) {
@@ -101,13 +101,17 @@ function playMatch(kind, seed, counts) {
     while (m.phase !== "done" && guard++ < 60 * 180) {
       pl(m, now); now += FRAME; info.real += FRAME;
       m.update(FRAME).forEach(e => {
+        if (e.t === "streakup") info.up[e.stage]++;
+        if (e.t === "streakend") info.runs.push(e.n);
         if (e.t === "nudge") info.nudge++;
         if (e.t === "post") info.slot[e.slot]++;
         if (e.t === "hc" && e.up) hcAt[e.up.level] = L.elapsed(m.half, m.time) / 1000;
       });
       m.world.balls.forEach(b => { if (b.x < 0 || b.x > 400 || b.y < 0) info.out++; });
       if (m.phase === "over") info.over += FRAME;
+      info.at[m.streak.stage] += FRAME;
     }
+    info.runs.push(m.streak.n);
     if (guard >= 60 * 180) throw new Error("終わらない試合 " + kind + seed);
   }
   return { score: m.score.score, c: m.score.counts, hits: m.score.hits, hc: m.score.hc, hcAt, info, tl: m.timeline };
@@ -135,7 +139,9 @@ if (require.main === module) {
       ALLFIVE: f("allfive"), FAST: f("fast"), CHEER: f("cheer"), ブースト: f("boost"), 最長パス: f("maxPass"),
       "HC回数": f("hc"), "HC ×1/1.2/1.5/2.0 %": dist.join("/"), HC到達: at.join("/"),
       落とした: f("drain"), ターンオーバー: f("turnover"), やり直し: f("retry"), バルト: f("balto"), 弾き直し: avg(r.map(x => x.info.nudge)).toFixed(2), 台の外: r.reduce((a, x) => a + x.info.out, 0),
-      実時間: (avg(r.map(x => x.info.real)) / 1000).toFixed(0) + "s", 終了後: (avg(r.map(x => x.info.over)) / 2000).toFixed(1) + "s" };
+      実時間: (avg(r.map(x => x.info.real)) / 1000).toFixed(0) + "s", 終了後: (avg(r.map(x => x.info.over)) / 2000).toFixed(1) + "s",
+      "光/炎/虹の回数": [2, 3, 4].map(i => avg(r.map(x => x.info.up[i])).toFixed(1)).join("/"), "虹0回の試合": Math.round(r.filter(x => !x.info.up[4]).length / n * 100) + "%",
+      "ふつう/光/炎/虹 %": [1, 2, 3, 4].map(i => (avg(r.map(x => x.info.at[i] / x.info.real)) * 100).toFixed(0)).join("/") };
   }
   if (process.argv[3] === "json") console.log(JSON.stringify(out)); else {
     Object.keys(out[Object.keys(out)[0]]).forEach(key => console.log(key.padEnd(22, " "), Object.keys(out).map(k => String(out[k][key]).padStart(14)).join("")));

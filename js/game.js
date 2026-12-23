@@ -2,7 +2,7 @@
  * ここは「起きたこと」の一覧を受け取って、見せる・鳴らすだけ。自己ベストのゲージ・大きな文字などはパズルから写したもの。 */
 (function () {
   "use strict";
-  var L = window.Logic, T = window.Table, P = window.Physics;
+  var L = window.Logic, T = window.Table, P = window.Physics, BF = window.BallFX;
   var GOLD = { base: "#F2B92C", light: "#FFF0B3", dark: "#A8730A", parts: ["#FFD65A", "#F2B92C", "#FFF0B3"] };   // 金色は HC まわりだけ
   var COUNTDOWN_ALPHA = 0.6;      // 中央のカウントダウンの濃さ（顔とボールの下に描くので、遊びの邪魔をしない）
   var CONFETTI = ["#ED6D00", "#FF9A3C", "#FFC870", "#ffffff", "#8E8E96", "#ED6D00"];
@@ -13,7 +13,7 @@
     fx: null, clock: 0, timers: [], running: false, raf: 0, lastFrame: 0, paused: false, active: false,
     reduce: false, separate: false, onHalfEnd: null, best: { score: 0, timeline: null }, played: [], bonus: 0
   };
-  function newFx() { return { particles: [], texts: [], rings: [], shocks: [], post: [0, 0, 0, 0, 0], hc: 0, lane: [0, 0, 0], target: [0, 0, 0, 0, 0], balto: [0, 0], net: 0, netBig: false, trail: [], names: {}, zoom: 0 }; }
+  function newFx() { return { particles: [], texts: [], rings: [], shocks: [], post: [0, 0, 0, 0, 0], hc: 0, lane: [0, 0, 0], target: [0, 0, 0, 0, 0], balto: [0, 0], net: 0, netBig: false, trail: [], names: {}, zoom: 0, bubble: null }; }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
   G.esc = esc;
@@ -91,6 +91,7 @@
       g.beginPath(); g.arc(c - R * 1.25, c, R * 0.95, -0.75, 0.75); g.stroke();
       g.beginPath(); g.arc(c + R * 1.25, c, R * 0.95, Math.PI - 0.75, Math.PI + 0.75); g.stroke();
     });
+    BF.build(offscreen);
     if (!G.court.length) return;
     art.post = G.court.map(function (m, i) { return [postSprite(m, L.POSITIONS[i], false), postSprite(m, L.POSITIONS[i], true)]; });
     art.crew = G.crew.map(function (m) {                      // 応援レーンの写真（名前は、はずんでも読めるように別に描く）
@@ -216,7 +217,7 @@
   /* ---------- 試合の開始・ハーフ ---------- */
   /** o：{ court（5 人・ポジション順）, crew, hc, balto, best, bestTimeline, reduce, separate, seed } */
   G.start = function (o) {
-    G.reduce = !!o.reduce; G.separate = !!o.separate;
+    G.reduce = BF.reduce = !!o.reduce; G.separate = !!o.separate;
     G.court = o.court.slice(); G.crew = o.crew.slice(); G.hcM = o.hc; G.balto = o.balto;
     G.played = o.court.slice(); G.members = {}; o.court.concat(o.crew).forEach(function (m) { G.members[m.id] = m; });
     G.m = Match.create({ lineup: G.court.map(id), crew: G.crew.map(id), seed: o.seed });
@@ -231,7 +232,7 @@
     G.m.nextHalf(G.court.map(id)); buildSprites();
   };
   G.startHalf = function (half) {
-    G.resize(); G.active = true; G.paused = false; G.fx = newFx(); clearPress();
+    G.resize(); G.active = true; G.paused = false; G.fx = newFx(); BF.reset(); clearPress();
     G.m.startHalf(half); G.st.cueHold = G.clock + 1200; guide(half === 1);
     bigText(half === 1 ? "ティップオフ！" : "後半スタート！", "start", { ms: 1200, top: 45 });
     Sound.play("whistle"); G.updateHud(); updateMvp(); loop.start();
@@ -325,8 +326,10 @@
       p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; return p.t < p.life;
     });
     ["texts", "rings", "shocks"].forEach(function (k) { fx[k] = fx[k].filter(function (t) { t.t += dt; return t.t < t.life; }); });
-    // ボールの軌跡（速いときとブースト中）
-    if (!G.reduce) m.active().forEach(function (b) {
+    if (fx.bubble && (fx.bubble.t += dt) >= fx.bubble.life) fx.bubble = null;
+    BF.reduce = G.reduce; BF.update(dt, m.world.balls, m.streak.stage);
+    // ボールの軌跡（速いときとブースト中。連続の光の尾・炎・虹が付いているときは出さない）
+    if (!G.reduce && m.streak.stage < 2) m.active().forEach(function (b) {
       if (Math.hypot(b.vx, b.vy) > 430 || b.fly) fx.trail.push({ x: b.x, y: b.y, t: 0, gold: m.score.boost > 0 });
     });
     fx.trail = fx.trail.filter(function (q) { q.t += dt; return q.t < 170; });
@@ -341,7 +344,7 @@
       case "bump": if (e.v > 140) Sound.play(e.what === "rim" || e.what === "board" ? "rimtap" : e.what === "flipper" ? "bat" : "wall", Math.min(1, e.v / 700)); break;
       case "post":
         p = T.posts[e.slot]; fx.post[e.slot] = POST_MS;
-        ring(p.x, p.y, T.POST_R, 52, "255,140,40", 480, 9); ring(p.x, p.y, T.POST_R - 2, 26, "255,190,110", 340, 5); sparks(p.x, p.y, 10, 1.3);
+        hitFx(p.x, p.y);
         var sd = e.slot === 4 ? -1 : (p.x < T.CX) === (e.slot >= 2) ? 1 : -1;    // 得点の数字は、名前とぶつからない側へ（SF・PF は内、PG・SG は外、C は左）
         floatText("+" + e.pts.toLocaleString(), p.x + sd * (T.POST_R + 24), p.y - 14, e.pts >= 300 ? 23 : 19, s.cheer > 0 ? "#FFE2B8" : "#fff");
         Sound.play("post", s.pass); vibrate(8);
@@ -376,10 +379,38 @@
       case "drain": if (!e.last) Sound.play("drop"); break;
       case "retry": bigText("やり直し！", "normal", { sub: "時計は止まっています", pr: 2, ms: 1000 }); Sound.play("retry"); break;
       case "turnover": bigText("ターンオーバー", "off", { sub: "パス回しは数え直し", pr: 2, ms: 1200 }); Sound.play("turnover"); break;
+      case "streakup": streakUp(e); break;
+      case "streakend": BF.end(e.x, e.y, e.stage); if (e.stage > 1) Sound.play("streakend"); break;
       case "timeup": timeUp(e); break;
       case "halfend": halfEnd(e); break;
     }
   }
+  /** 選手に当たったときの輪と火花。炎・虹のボールなら、その色で */
+  function hitFx(x, y) {
+    var c = BF.hitColors(G.m.streak.stage);
+    if (!c) { ring(x, y, T.POST_R, 52, "255,140,40", 480, 9); ring(x, y, T.POST_R - 2, 26, "255,190,110", 340, 5); sparks(x, y, 10, 1.3); return; }
+    colorRings(x, y, T.POST_R, 52, c.rings, 500); spark(x, y, 12, 1.4, c.sparks);
+  }
+  /** 色ちがいの輪を重ねて広げる（内側ほど小さい） */
+  function colorRings(x, y, r, grow, cols, life) { cols.forEach(function (c, i) { ring(x, y, r - i, grow * (1 - 0.13 * i), c, life, cols.length > 3 ? 5 : 7); }); }
+  /** 連続の段階が上がった：輪・音・小さめの掛け声。ほかの大きな文字やカウントダウンが出ているときは、ボールの近くの吹き出しにする */
+  function streakUp(e) {
+    var c = BF.hitColors(e.stage), busy = $("fx-layer").querySelector(".big-text, .cutin") || hcPending || performance.now() < (G.recordUntil || 0) || countNow() || G.m.phase !== "play";
+    colorRings(e.x, e.y, T.BALL_R, 60, c ? c.rings : ["255,140,40", "255,190,120"], 620);
+    Sound.play("streakup", e.stage); vibrate(10 * e.stage);
+    if (!busy) return bigText(e.call, "streak bt-s" + e.stage, { pr: 1, ms: 1050, size: e.stage === 4 ? 30 : 26, top: 51 });
+    var y = e.y < 330 ? e.y + 46 : e.y - 44;
+    G.fx.bubble = { text: e.call, stage: e.stage, x: Math.max(74, Math.min(T.RIGHT - 74, e.x)), y: Math.max(110, Math.min(590, y)), t: 0, life: 1000 };
+  }
+  var STREAK_COL = [null, null, "#FF9A3C", "#FF5A24", "#fff"];
+  function drawBubble(g) {
+    var b = G.fx.bubble; if (!b) return;
+    var z = G.reduce ? 1 : 0.7 + 0.3 * Math.min(1, b.t / 140);
+    g.save(); g.globalAlpha = Math.min(1, b.t / 80 + 0.2, (b.life - b.t) / 250); g.translate(b.x, b.y - (G.reduce ? 0 : 8 * b.t / b.life)); g.scale(z, z);
+    pill(g, b.text, 0, 0, 16, "rgba(11,11,12,.9)", b.stage === 4 ? rainbowPaint(g, 62) : STREAK_COL[b.stage], b.stage === 4 ? rainbowPaint(g, 70) : STREAK_COL[b.stage]);
+    g.restore();
+  }
+  function rainbowPaint(g, w) { var q = g.createLinearGradient(-w, 0, w, 0); ["#FF6A60", "#FFB052", "#F4F06A", "#5CE584", "#5CB8FF", "#C48AFF"].forEach(function (c, i) { q.addColorStop(i / 5, c); }); return q; }
   function shotFx(e) {
     var fx = G.fx, x = T.GOAL.x, y = T.GOAL.y, a = e.assist == null ? null : G.court[e.assist], dunk = e.kind === "dunk";
     var sub = "+" + e.pts.toLocaleString() + (a ? "　アシスト #" + a.number + " " + a.name : "");
@@ -519,10 +550,12 @@
     });
     // ボール（ゴールの中の球は、ネットより奥・リングより下に）
     fx.trail.forEach(function (q) { var a = 1 - q.t / 170; g.fillStyle = "rgba(" + (q.gold ? "255,200,112," : "237,109,0,") + 0.32 * a + ")"; g.beginPath(); g.arc(q.x, q.y, T.BALL_R * (0.35 + 0.5 * a), 0, 7); g.fill(); });
+    BF.drawTrails(g);
     var balls = m.world.balls;
     for (i = 0; i < balls.length; i++) if (balls[i].fly && balls[i].fly.kind === "net") drawBall(g, balls[i]);
     drawGoal(g, now);
     for (i = 0; i < balls.length; i++) if (!(balls[i].fly && balls[i].fly.kind === "net")) drawBall(g, balls[i]);
+    BF.drawFront(g);
     // 粒・得点の数字
     for (i = 0; i < fx.particles.length; i++) {
       var p = fx.particles[i]; g.globalAlpha = Math.max(0, Math.min(1, (p.life - p.t) / 260)); g.fillStyle = p.color;
@@ -535,11 +568,12 @@
       font(g, t.size); g.lineWidth = t.size * 0.26; g.strokeStyle = "#000"; g.strokeText(t.text, t.x, y); g.fillStyle = t.color; g.fillText(t.text, t.x, y);
     });
     g.globalAlpha = 1;
-    drawNames(g);
+    drawNames(g); drawBubble(g);
   }
   function drawBall(g, b) {
     var z = 1 + 0.45 * (b.lift || 0), d = 3 + 12 * (b.lift || 0);
     g.fillStyle = "rgba(0,0,0,.4)"; g.beginPath(); g.arc(b.x + d * 0.4, b.y + d, T.BALL_R, 0, 7); g.fill();
+    BF.drawBehind(g, b, z);
     g.save(); g.translate(b.x, b.y); g.rotate(b.rot); put(g, art.ball, 0, 0, z); g.restore();
   }
   function drawGoal(g, now) {
@@ -674,6 +708,13 @@
   /* ---------- ブーストゲージ・残り時間の札 ---------- */
   function boostText() { var h = L.hcStep(G.m.score.hc); return h.level ? " ×" + L.boostMult(h.mult, true).toFixed(1) : " 2 倍"; }
   var chipKey = "";
+  /** 「連続 7 ●○○○」：点は次の段階まで */
+  function streakChip() {
+    var k = G.m.streak, q = Match.streakStep(k.n), h = "";
+    if (!k.n) return "";
+    for (var i = 0; i < q.span; i++) h += i < q.filled ? "<i class='on'></i>" : "<i></i>";
+    return "<span class='streak s" + q.stage + "'>連続 <b>" + k.n + "</b>" + (h && "<em>" + h + "</em>") + "</span>";
+  }
   function updateGauge() {
     var s = G.m.score, on = s.boost > 0;
     $("gauge-fill").style.transform = "scaleX(" + (on ? s.boost / L.P.BOOST_MS : s.gauge / L.P.GAUGE_MAX).toFixed(3) + ")";
@@ -682,6 +723,7 @@
     var h = s.pass >= 2 ? "<span class='pass'>パス <b>" + s.pass + "</b> ×" + L.passMult(s.pass).toFixed(1) + "</span>" : "";
     if (s.fast > 0) h += "<span>速攻 3球 <b>" + Math.ceil(s.fast / 1000) + "</b></span>";
     if (s.cheer > 0) h += "<span>声援 ×2 <b>" + Math.ceil(s.cheer / 1000) + "</b></span>";
+    h = streakChip() + h;
     if (h !== chipKey) { chipKey = h; $("chips").innerHTML = h; }
   }
 
@@ -831,6 +873,14 @@
     boost: function () { G.m.score.gauge = L.P.GAUGE_MAX - 1; G.debug.put(T.posts[2].x + 45, T.posts[2].y - 20, -300, 0); },
     balto: function () { G.debug.put(20, T.OUT.y - 28, 0, 200); },
     drop: function () { G.debug.put(T.CX, T.DRAIN_Y - 32, 0, 300); },
+    /** 連続の回数を決める（段階が上がれば、その演出も出る）。引数なし：次の段階へ */
+    streak: function (n) {
+      var k = G.m.streak, b = G.debug.ball() || G.m.world.balls[0] || { x: T.CX, y: 400 }, old = k.stage;
+      if (n === undefined) n = (Match.STREAK_STEPS[k.stage - 1] || { at: k.n + 1 }).at;
+      var q = Match.streakStep(n); k.n = n; k.stage = q.stage;
+      if (q.stage > old) onEvent({ t: "streakup", stage: q.stage, n: n, call: q.call, x: b.x, y: b.y });
+    },
+    streak0: function () { G.debug.streak(0); },
     time: function (ms) { G.m.time = ms; },
     score: function (n) { G.m.score.score = n; }
   };

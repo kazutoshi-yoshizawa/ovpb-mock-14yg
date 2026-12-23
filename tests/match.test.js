@@ -52,4 +52,49 @@ t("60 秒の得点の記録が 60 個そろい、最後は最終得点", functio
   for (var h = 1; h <= 2; h++) { if (h === 2) { m.nextHalf(["a", "b", "c", "d", "f"]); m.startHalf(2); } for (i = 0; i < 40000 && m.phase !== "done"; i++) { if (i % 20 === 0) { m.input.left = m.input.right = m.input.launch = r() < 0.4; } m.update(8); } }
   eq(m.timeline.length, 60); eq(m.timeline[59], m.score.score); ok(m.timeline.every(function (v, k) { return !k || v >= m.timeline[k - 1]; }));
 });
+
+/* ---------- 連続（落とさずに当てた回数。見た目と音だけに使う） ---------- */
+function drop(m, old) { var b = put(m, T.CX, T.DRAIN_Y - 22, 0, 300); if (old) b.launchedAt = -99999; return b; }
+t("連続：選手・的・HC・応援レーン・シュートで 1 つずつ増える", function () {
+  [["選手", function (m) { put(m, T.posts[4].x, T.posts[4].y + T.POST_R + 16, 0, -200); }, "post"], ["的", function (m) { put(m, T.CX, T.targets[2].y - 10, 0, 200); }, "target"],
+    ["HC", function (m) { put(m, T.HC.x + 42, T.HC.y - 8, -250, 0); }, "hc"], ["レーン", function (m) { put(m, T.lanes[1].x, T.lanes[1].y - 8, 0, 100); }, "lane"],
+    ["シュート", function (m) { put(m, T.CX, T.RAMP.y + 18, 0, -600); }, "shot"]].forEach(function (c) {
+    var m = play(); m.streak.n = 0; c[1](m); var ev = run(m, 2000, c[2]); eq(has(ev, c[2]).length, 1, c[0]); eq(m.streak.n, 1, c[0]);
+  });
+});
+t("連続：壁・フリッパー・バックボードでは増えず、倒れた的も数えない", function () {
+  var m = play(); m.score.targets[2] = true; put(m, T.CX, T.targets[2].y - 10, 0, 200); var ev = run(m, 150); eq([has(ev, "target").length, m.streak.n], [0, 0]);
+  put(m, 60, 200, -400, 0); ev = run(m, 200); ok(has(ev, "bump").length > 0, "壁に当たらない"); eq(m.streak.n, has(ev, "post").length);
+});
+t("連続：段階は 3・6・10 で上がり、上がった瞬間に 1 回だけ知らせる", function () {
+  eq([0, 2, 3, 5, 6, 9, 10, 99].map(function (n) { return M.streakStep(n).stage; }), [1, 1, 2, 2, 3, 3, 4, 4]);
+  eq([0, 4, 9, 10].map(function (n) { var q = M.streakStep(n); return [q.filled, q.span]; }), [[0, 3], [1, 3], [3, 4], [0, 0]]);
+  var m = play(), ups = []; m.streak = { n: 0, stage: 1 };
+  for (var i = 0; i < 12; i++) { put(m, T.CX, T.lanes[1].y - 8, 0, 100); has(run(m, 200, "lane"), "streakup").forEach(function (e) { ups.push([e.n, e.stage, e.call]); }); }
+  eq(m.streak.n, 12); eq(ups, [[3, 2, "HEAT UP!"], [6, 3, "ON FIRE!"], [10, 4, "UNSTOPPABLE!"]]);
+});
+t("連続：ターンオーバーで 0 に戻る（消える前の段階を知らせる）", function () {
+  var m = play(5); m.streak = { n: 7, stage: 3 }; drop(m, true); var ev = run(m, 300, "turnover"); eq(has(ev, "turnover").length, 1);
+  var e = has(ev, "streakend"); eq(e.length, 1); eq([e[0].n, e[0].stage], [7, 3]); eq([m.streak.n, m.streak.stage], [0, 1]);
+});
+t("連続：打ち出して 5 秒以内のやり直しと、バルトのお助けでは戻らない", function () {
+  var m = start(5); m.launch(0.5); m.update(10); m.streak = { n: 7, stage: 3 }; drop(m); var ev = run(m, 300, "retry"); eq([has(ev, "retry").length, has(ev, "streakend").length, m.streak.n], [1, 0, 7]);
+  m = play(4); m.streak = { n: 7, stage: 3 }; put(m, 24, T.OUT.y - 18, 0, 200).out = false; ev = run(m, 600, "balto"); eq([has(ev, "balto").length, has(ev, "streakend").length, m.streak.n], [1, 0, 7]);
+});
+t("連続：3 球で 1 つを共有。1 球落ちても戻らず、全部なくなってターンオーバーになったら戻る", function () {
+  var m = play(3); m.score.targets = [true, true, false, true, true]; put(m, T.CX, T.targets[2].y - 19, 0, 260); run(m, 400, "fast"); run(m, 2500); eq(m.active().length, 3);
+  m.streak = { n: 7, stage: 3 }; drop(m, true); var ev = run(m, 100, "drain"); eq(has(ev, "drain").length, 1); eq(has(ev, "streakend").length, 0); ok(m.streak.n >= 7);
+  // 速攻が終わる前に、台の上に 2 球残っている形（すぐ戻る決まりを外して確かめる）
+  m.queue = []; m.lane = null; m.score.fast = 0; m.score.boost = 0; m.world.balls = m.world.balls.slice(0, 2); m.world.balls.forEach(function (b) { b.held = false; b.fly = null; b.launchedAt = -99999; });
+  var n = m.streak.n; drop(m, true); ev = run(m, 120, "drain"); eq([has(ev, "drain").length, has(ev, "turnover").length, has(ev, "streakend").length, m.active().length], [1, 0, 0, 1]); ok(m.streak.n >= n);
+  drop(m, true); ev = run(m, 120, "turnover"); eq(has(ev, "streakend").length, 1); eq(m.streak.n, 0);
+});
+t("連続：後半は 0 から", function () {
+  var m = play(9); m.streak = { n: 12, stage: 4 }; m.time = 5; run(m, M.OVERTIME_MAX + 200, "halfend"); eq(m.phase, "done");
+  m.nextHalf(["a", "b", "c", "d", "f"]); m.startHalf(2); eq(m.streak, { n: 0, stage: 1 });
+});
+t("連続は得点と動きに影響しない：連続をでたらめに書きかえても、同じ種なら同じ試合になる", function () {
+  function go(mess) { var m = play(8), r = L.rng(8), i; for (i = 0; i < 9000 && m.phase !== "done"; i++) { if (i % 20 === 0) m.input.left = m.input.right = m.input.launch = r() < 0.4; if (mess && i % 50 === 0) m.streak = { n: i % 13, stage: M.streakStep(i % 13).stage }; m.update(8); } return [m.score, m.timeline, m.rng()]; }
+  eq(go(true), go(false));
+});
 H.done();

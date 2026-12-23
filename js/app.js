@@ -807,7 +807,7 @@
   if (DEBUG) {
     var panel = $("debug-panel");
     panel.hidden = false;
-    var items = { two: "2P", three: "3P", dunk: "DUNK", five: "5人", fast: "速攻", cheer: "応援", hc: "HC", boost: "ブースト", balto: "バルト", drop: "落とす", t6: "残り6秒" };
+    var items = { two: "2P", three: "3P", dunk: "DUNK", five: "5人", fast: "速攻", cheer: "応援", hc: "HC", boost: "ブースト", balto: "バルト", drop: "落とす", streak: "連続↑", streak0: "連続0", t6: "残り6秒" };
     panel.innerHTML = Object.keys(items).map(function (k) { return "<button data-d='" + k + "'>" + items[k] + "</button>"; }).join("");
     panel.addEventListener("click", function (e) {
       var d = e.target.getAttribute("data-d");
