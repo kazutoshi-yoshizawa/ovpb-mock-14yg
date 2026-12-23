@@ -314,12 +314,12 @@
   };
 
   /* ---------- 時計と、自己ベストとの比較 ----------
-   * 「ゲーム内の時間」は前半 30 秒＋後半 30 秒。ブースト中は止まる。
-   * 進み方（timeline）は、1 秒進むごとの得点 60 個。[0]＝1 秒後、[29]＝前半終了、[59]＝試合終了の得点。
+   * 「ゲーム内の時間」は前半 24 秒＋後半 24 秒（バスケのショットクロックと同じ）。ブースト中は止まる。
+   * 進み方（timeline）は、1 秒進むごとの得点 48 個。[0]＝1 秒後、[23]＝前半終了、[47]＝試合終了の得点。
    */
-  L.HALF_MS = 30000;
+  L.HALF_MS = 24000;
   L.PLUS_STEP = 5000;        // 自己ベスト更新後の合図の間隔（点）
-  L.TIMELINE_LEN = 60;
+  L.TIMELINE_LEN = 48;
   /** 残り時間を進める。stopped（ブースト中）なら進まない */
   L.stepTime = function (time, dt, stopped) { return stopped ? time : Math.max(0, time - dt); };
   /** 試合の始まりからのゲーム内の時間（ms） */
@@ -387,8 +387,8 @@
     state.stage = to;
     return { id: L.BEST_CUES[to - 1].id, toBest: best - score };
   };
-  /** 残り 5 秒からの数字（5〜1）。出さないときは 0 */
-  L.COUNT_FROM = 5;
+  /** 残り 3 秒からの数字（3〜1）。出さないときは 0 */
+  L.COUNT_FROM = 3;
   L.countdown = function (time) {
     var n = Math.ceil(time / 1000);
     return n >= 1 && n <= L.COUNT_FROM ? n : 0;

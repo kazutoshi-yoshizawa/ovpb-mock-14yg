@@ -15,7 +15,7 @@
   var RELAUNCH = { turnover: 900, retry: 450, quick: 250 };   // 落ちてから、次のボールがランチャーに出るまで
 
   /* 「連続」：ボールを落とさずに当てた回数（見た目と音だけに使う。得点・ボールの動きには関係しない）。at 回からその段階になる */
-  M.STREAK_STEPS = [{ at: 3, call: "HEAT UP!" }, { at: 6, call: "ON FIRE!" }, { at: 10, call: "UNSTOPPABLE!" }];
+  M.STREAK_STEPS = [{ at: 5, call: "HEAT UP!" }, { at: 10, call: "ON FIRE!" }, { at: 20, call: "UNSTOPPABLE!" }];
   /** n 回のときの段階（1〜4）。filled／span：次の段階までの、たまった数・必要な数（いちばん上なら span 0） */
   M.streakStep = function (n) {
     var i = 0;

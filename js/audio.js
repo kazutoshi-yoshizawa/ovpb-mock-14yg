@@ -697,7 +697,7 @@
         case "rim": // リングにはじかれる
           E.osc("triangle", 523, t, 0.002, 0.18, 0.45); E.osc("triangle", 1231, t, 0.002, 0.1, 0.35); E.osc("sine", 2050, t, 0.002, 0.05, 0.25);
           break;
-        case "countdown": { // 残り 5 秒からの「ピッ」（1 だけ少し高く）
+        case "countdown": { // 残り 3 秒からの「ピッ」（1 だけ少し高く）
           var cf = arg === 1 ? 1397 : 1047;
           E.osc("sine", cf, t, 0.004, 0.34, arg === 1 ? 0.2 : 0.1); E.osc("triangle", cf * 2, t, 0.003, 0.09, 0.06);
           break;

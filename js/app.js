@@ -211,17 +211,18 @@
   function timelineChart(lines) {
     var W = 320, H = 132, x0 = 8, x1 = 312, y0 = 108, y1 = 14, max = 1;
     lines.forEach(function (l) { max = Math.max(max, l.tl ? Math.max.apply(null, l.tl) : l.best); });
-    function X(s) { return (x0 + (x1 - x0) * s / 60).toFixed(1); }
+    var N = L.TIMELINE_LEN;
+    function X(s) { return (x0 + (x1 - x0) * s / N).toFixed(1); }
     function Y(v) { return (y0 - (y0 - y1) * v / max).toFixed(1); }
     var h = "<div class='tl-chart'><div class='tl-legend'>" + lines.slice().reverse().map(function (l) { return "<span class='" + l.cls + "'>" + l.label + "</span>"; }).join("") + "</div>" +
       "<svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='得点の進み方'>" +
       "<line class='tl-axis' x1='" + x0 + "' y1='" + y0 + "' x2='" + x1 + "' y2='" + y0 + "'/>" +
-      "<line class='tl-half' x1='" + X(30) + "' y1='" + y1 + "' x2='" + X(30) + "' y2='" + y0 + "'/>" +
-      "<text x='" + X(15) + "' y='125'>前半</text><text x='" + X(30) + "' y='125' class='tl-ht'>ハーフタイム</text><text x='" + X(45) + "' y='125'>後半</text>";
+      "<line class='tl-half' x1='" + X(N / 2) + "' y1='" + y1 + "' x2='" + X(N / 2) + "' y2='" + y0 + "'/>" +
+      "<text x='" + X(N / 4) + "' y='125'>前半</text><text x='" + X(N / 2) + "' y='125' class='tl-ht'>ハーフタイム</text><text x='" + X(N * 3 / 4) + "' y='125'>後半</text>";
     lines.forEach(function (l) {
-      var pts = [X(0) + "," + Y(0)], end = l.tl ? l.tl[59] : l.best;
-      if (l.tl) l.tl.forEach(function (v, i) { pts.push(X(i + 1) + "," + Y(v)); }); else pts.push(X(60) + "," + Y(end));
-      h += "<polyline class='tl-line " + l.cls + (l.tl ? "" : " guess") + "' points='" + pts.join(" ") + "'/><circle class='tl-dot " + l.cls + "' cx='" + X(60) + "' cy='" + Y(end) + "' r='3.5'/>";
+      var pts = [X(0) + "," + Y(0)], end = l.tl ? l.tl[N - 1] : l.best;
+      if (l.tl) l.tl.forEach(function (v, i) { pts.push(X(i + 1) + "," + Y(v)); }); else pts.push(X(N) + "," + Y(end));
+      h += "<polyline class='tl-line " + l.cls + (l.tl ? "" : " guess") + "' points='" + pts.join(" ") + "'/><circle class='tl-dot " + l.cls + "' cx='" + X(N) + "' cy='" + Y(end) + "' r='3.5'/>";
     });
     return h + "</svg></div>";
   }

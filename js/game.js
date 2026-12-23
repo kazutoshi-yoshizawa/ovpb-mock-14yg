@@ -612,7 +612,7 @@
     g.moveTo(x - 9, y + 4); g.lineTo(x - 10, y - 5); g.lineTo(x - 4, y - 1); g.lineTo(x, y - 8); g.lineTo(x + 4, y - 1); g.lineTo(x + 10, y - 5); g.lineTo(x + 9, y + 4); g.closePath(); g.fill(); g.stroke();
   }
 
-  /* ---------- 残り 5 秒からのカウントダウン（床に描くので、顔・ボールは隠れない） ---------- */
+  /* ---------- 残り 3 秒からのカウントダウン（床に描くので、顔・ボールは隠れない） ---------- */
   var cdShown = 0, cdFor = 0, cdArt = null, cdAt = 0;
   function countNow() { var m = G.m; return m && m.phase === "play" && !m.frozen ? L.countdown(m.time) : 0; }
   function drawCountdown(g) {

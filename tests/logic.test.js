@@ -86,14 +86,14 @@ t("クイズ：正解は 1 つ・選択肢は 3 つで重ならない・対象�
 console.log("自己ベスト・時計・称号");
 t("自己ベストとの比較：初回・ペース・更新", function () {
   eq(L.compareBest(100, 0, null, 1000).mode, L.compareBest(0, 0, null, 0).mode);
-  var tl = []; for (var i = 1; i <= 60; i++) tl.push(i * 1000);
-  ok(L.validTimeline(tl, 60000)); ok(!L.validTimeline(tl.slice(1), 60000));
-  eq(L.paceAt(60000, tl, 30000), 30000); var c = L.compareBest(32000, 60000, tl, 30000); eq(c.pace, 30000); eq(c.diff, 2000);
+  var tl = []; for (var i = 1; i <= 48; i++) tl.push(i * 1000);
+  ok(L.validTimeline(tl, 48000)); ok(!L.validTimeline(tl.slice(1), 48000));
+  eq(L.paceAt(48000, tl, 24000), 24000); var c = L.compareBest(26000, 48000, tl, 24000); eq(c.pace, 24000); eq(c.diff, 2000);
   var st = { stage: 0, plus: 0 }; ok(!L.nextBestCue(st, 10, 0)); var q = L.nextBestCue({ stage: 0, plus: 0 }, 60001, 60000); eq(q.id, "record");
 });
-t("時計はブースト中とやり直し中に止まる・残り 5 秒から 5,4,3,2,1", function () {
+t("時計はブースト中とやり直し中に止まる・残り 3 秒から 3,2,1", function () {
   eq(L.stepTime(1000, 100, true), 1000); eq(L.stepTime(50, 100, false), 0);
-  eq([5001, 5000, 4000, 3999, 1, 0].map(L.countdown), [0, 5, 4, 4, 1, 0]);
+  eq([3001, 3000, 2000, 1999, 1, 0].map(L.countdown), [0, 3, 2, 2, 1, 0]);
 });
 t("称号：条件を満たしたものだけもらえる・全部の id が一覧にある", function () {
   var st = { plays: 1, best: 0, maxHits: 0, maxShots: 0, maxPass: 0, maxFive: 0, maxThree: 0, maxHc: 0, dunks: 0, fasts: 0, cheers: 0, boosts: 0, quizCorrect: 0 }, ids = L.TITLES.map(function (x) { return x.id; });

@@ -189,7 +189,7 @@ button { font-family: inherit; }
 #scr-game > *:not(.arena) { position: relative; z-index: 1; }
 .hud { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 58px; }
 .hud-half { flex: none; font-size: 14px; font-weight: 900; background: var(--orange); border-radius: 999px; padding: 4px 10px; }
-/* 残り時間：黒いパネルに LED の数字（js/led.js）。残り 5 秒からは赤、1 秒ごとにパネルが少しふくらむ */
+/* 残り時間：黒いパネルに LED の数字（js/led.js）。残り 3 秒からは赤、1 秒ごとにパネルが少しふくらむ */
 .hud-time { flex: none; display: flex; padding: 3px 5px; border-radius: 7px; background: #060606; border: 2px solid #37373C; transition: border-color .3s, box-shadow .3s; }
 .hud-time canvas { display: block; }
 .hud-time.cd5, .hud-time.cd3, .hud-time.cd1 { animation: timeTickA .5s ease-out; }

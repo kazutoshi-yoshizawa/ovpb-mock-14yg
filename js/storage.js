@@ -13,7 +13,7 @@
       seenHowto: false,
       stats: { plays: 0, best: 0, maxHits: 0, maxShots: 0, maxPass: 0, maxFive: 0, maxThree: 0, maxHc: 0, dunks: 0, fasts: 0, cheers: 0, boosts: 0, quizCorrect: 0 },
       mvp: {},          // id -> MVP になった回数
-      bestTimeline: null,   // 自己ベストの試合の進み方（ゲーム内の 1 秒ごとの得点 60 個）。古い保存データには無い
+      bestTimeline: null,   // 自己ベストの試合の進み方（ゲーム内の 1 秒ごとの得点 48 個）。古い保存データには無い
       top: [],          // [{score, date}] 上位 10 回
       cards: {},        // id -> { met: true, exp: 0 }
       appear: {},       // id -> 出た回数

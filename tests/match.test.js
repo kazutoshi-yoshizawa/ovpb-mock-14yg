@@ -12,7 +12,7 @@ t("長押しした長さで強さが変わり、離すと打ち出す", function
   var a = v(100), b = v(500), c = v(2000); ok(a < b && b < c, [a, b, c].join()); eq(c, 1);
 });
 t("3 秒放っておくと自動で打ち出す。それまで時計は動かない", function () {
-  var m = start(); eq(has(run(m, 2900), "launch").length, 0); eq(m.time, 30000); eq(has(run(m, 200), "launch").length, 1); run(m, 500); ok(m.time < 30000);
+  var m = start(); eq(has(run(m, 2900), "launch").length, 0); eq(m.time, 24000); eq(has(run(m, 200), "launch").length, 1); run(m, 500); ok(m.time < 24000);
 });
 t("前から押しっぱなしの指では打ち出しが始まらない", function () {
   var m = M.create({ lineup: ["a", "b", "c", "d", "e"], crew: ["x", "y", "z"], seed: 1 }); m.input.launch = true; m.startHalf(1); run(m, 1500); eq(m.lane.charging, false);
@@ -47,10 +47,10 @@ t("時間切れ：フリッパーは止まり、落ちるまで得点は有効�
   }
 });
 t("時間切れのあとのシュートはブザービーター", function () { var m = play(7); m.time = 5; run(m, 50); put(m, T.CX, T.RAMP.y + 18, 0, -600); eq(has(run(m, 1500, "shot"), "shot")[0].buzzer, true); });
-t("60 秒の得点の記録が 60 個そろい、最後は最終得点", function () {
+t("48 秒の得点の記録が 48 個そろい、最後は最終得点", function () {
   var m = play(8), i, r = L.rng(8);
   for (var h = 1; h <= 2; h++) { if (h === 2) { m.nextHalf(["a", "b", "c", "d", "f"]); m.startHalf(2); } for (i = 0; i < 40000 && m.phase !== "done"; i++) { if (i % 20 === 0) { m.input.left = m.input.right = m.input.launch = r() < 0.4; } m.update(8); } }
-  eq(m.timeline.length, 60); eq(m.timeline[59], m.score.score); ok(m.timeline.every(function (v, k) { return !k || v >= m.timeline[k - 1]; }));
+  eq(m.timeline.length, 48); eq(m.timeline[47], m.score.score); ok(m.timeline.every(function (v, k) { return !k || v >= m.timeline[k - 1]; }));
 });
 
 /* ---------- 連続（落とさずに当てた回数。見た目と音だけに使う） ---------- */
@@ -66,12 +66,12 @@ t("連続：壁・フリッパー・バックボードでは増えず、倒れ�
   var m = play(); m.score.targets[2] = true; put(m, T.CX, T.targets[2].y - 10, 0, 200); var ev = run(m, 150); eq([has(ev, "target").length, m.streak.n], [0, 0]);
   put(m, 60, 200, -400, 0); ev = run(m, 200); ok(has(ev, "bump").length > 0, "壁に当たらない"); eq(m.streak.n, has(ev, "post").length);
 });
-t("連続：段階は 3・6・10 で上がり、上がった瞬間に 1 回だけ知らせる", function () {
-  eq([0, 2, 3, 5, 6, 9, 10, 99].map(function (n) { return M.streakStep(n).stage; }), [1, 1, 2, 2, 3, 3, 4, 4]);
-  eq([0, 4, 9, 10].map(function (n) { var q = M.streakStep(n); return [q.filled, q.span]; }), [[0, 3], [1, 3], [3, 4], [0, 0]]);
+t("連続：段階は 5・10・20 で上がり、上がった瞬間に 1 回だけ知らせる", function () {
+  eq([0, 4, 5, 9, 10, 19, 20, 99].map(function (n) { return M.streakStep(n).stage; }), [1, 1, 2, 2, 3, 3, 4, 4]);
+  eq([0, 7, 18, 20].map(function (n) { var q = M.streakStep(n); return [q.filled, q.span]; }), [[0, 5], [2, 5], [8, 10], [0, 0]]);
   var m = play(), ups = []; m.streak = { n: 0, stage: 1 };
-  for (var i = 0; i < 12; i++) { put(m, T.CX, T.lanes[1].y - 8, 0, 100); has(run(m, 200, "lane"), "streakup").forEach(function (e) { ups.push([e.n, e.stage, e.call]); }); }
-  eq(m.streak.n, 12); eq(ups, [[3, 2, "HEAT UP!"], [6, 3, "ON FIRE!"], [10, 4, "UNSTOPPABLE!"]]);
+  for (var i = 0; i < 40 && m.streak.n < 22; i++) { put(m, T.CX, T.lanes[1].y - 8, 0, 100); has(run(m, 200, "lane"), "streakup").forEach(function (e) { ups.push([e.n, e.stage, e.call]); }); }
+  eq(m.streak.n, 22); eq(ups, [[5, 2, "HEAT UP!"], [10, 3, "ON FIRE!"], [20, 4, "UNSTOPPABLE!"]]);
 });
 t("連続：ターンオーバーで 0 に戻る（消える前の段階を知らせる）", function () {
   var m = play(5); m.streak = { n: 7, stage: 3 }; drop(m, true); var ev = run(m, 300, "turnover"); eq(has(ev, "turnover").length, 1);
