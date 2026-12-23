@@ -4,13 +4,13 @@
 const L = require("../js/logic.js"), T = require("../js/table.js"), M = require("../js/match.js"), P = require("../js/physics.js");
 global.window = {}; require("../data/members.js");
 const MEMBERS = L.gameMembers(window.MEMBERS);
-const FRAME = 1000 / 60;
+const FRAME = 1000 / 60, FY = T.flippers[0].y;   // FY：フリッパーの高さ（下の目安はここからの距離）
 // 数値をためし変えする口： T_G=500 T_POST_KICK=200 T_FLIP.wUp=12 P_GAUGE_MAX=70 node tests/sim.js
 Object.keys(process.env).forEach(k => {
   const o = /^T_/.test(k) ? T : /^P_[A-Z]/.test(k) ? L.P : null; if (!o) return;
   const path = k.slice(2).split("."), last = path.pop(); path.reduce((x, y) => x[y], o)[last] = +process.env[k];
 });
-T.circles.forEach(c => { if (c.kind === "post") c.kick = T.POST_KICK; });
+T.circles.forEach(c => { if (c.kind === "post") Object.assign(c, { kick: T.POST_KICK, x: T.posts[c.i].x, y: T.posts[c.i].y }); });   // T_posts.0.x=262 のように位置も変えられる
 
 function gauss(rng) { let s = 0; for (let i = 0; i < 6; i++) s += rng(); return (s - 3) / 0.7071; }
 /** ボールが当たる所（t：0＝付け根、1＝先）と、フリッパーの面までの距離（下げた状態） */
@@ -33,13 +33,13 @@ function foresee(m) {
       w.flippers.forEach(f => { f.up = d !== null && t >= d && t < d + 110; });
       P.step(w);
       for (const b of w.balls.slice()) {
-        if (b.y > 590) { v -= 6; w.balls.splice(w.balls.indexOf(b), 1); continue; }
-        if (b.py >= T.RAMP.y && b.y < T.RAMP.y && b.vy < -T.RAMP.v && Math.abs(b.x - T.RAMP.x) < T.RAMP.half - 3) { v += 5; b.vy = 0; b.y = 200; }
-        if (b.py >= T.THREE.gate && b.y < T.THREE.gate && b.vy < -T.THREE.v && (b.x < 40 || (b.x > 332 && b.x < 366))) { v += 3; b.vy = 0; b.y = 200; }
+        if (b.y > FY + 70) { v -= 6; w.balls.splice(w.balls.indexOf(b), 1); continue; }
+        if (b.py >= T.RAMP.y && b.y < T.RAMP.y && b.vy < -T.RAMP.v && Math.abs(b.x - T.RAMP.x) < T.RAMP.half - 3) { v += 5; b.vy = 0; b.y = T.posts[4].y - 16; }
+        if (b.py >= T.THREE.gate && b.y < T.THREE.gate && b.vy < -T.THREE.v && (b.x < 40 || (b.x > 332 && b.x < 366))) { v += 3; b.vy = 0; b.y = T.posts[4].y - 16; }
       }
       v += w.hits.filter(h => h.t === "circle" && h.v > 0 && h.kind === "post").length * 0.3 + w.hits.filter(h => h.kind === "hc" && h.v > 0).length * 0.6; w.hits = [];
     }
-    w.balls.forEach(b => { if (b.y > 480) v -= 1; });
+    w.balls.forEach(b => { if (b.y > FY - 40) v -= 1; });
     if (d === null) v += 0.05;
     if (v > bestV) { bestV = v; best = d; }
   }
@@ -64,7 +64,7 @@ function player(kind, rng) {
     if (plan !== null && now >= plan) { hold = now + (kind === "C" ? 110 : 150); plan = null; seen = false; }
     if (kind === "C") {
       if (plan === null && now >= hold + 60 && now >= think) {
-        const near = m.active().some(b => !b.held && b.vy > -40 && b.y > 455 && b.y < 570);
+        const near = m.active().some(b => !b.held && b.vy > -40 && b.y > FY - 65 && b.y < FY + 50);
         if (near) {
           const best = foresee(m);
           if (best !== null && best <= 60) plan = now + Math.max(0, best + gauss(rng) * SKILL_MS);
@@ -74,7 +74,7 @@ function player(kind, rng) {
     } else {
       let near = null;
       m.active().forEach(b => {
-        if (b.held || b.vy < -40 || b.y > 575) return;
+        if (b.held || b.vy < -40 || b.y > FY + 55) return;
         m.world.flippers.forEach(f => { const q = onFlipper(b, f); if (q.t > 0.1 && q.t < 1.2 && q.d - Math.max(0, b.vy) * 0.06 < 4) near = b; });
       });
       if (near && !seen) { seen = true; if (rng() > 0.1) plan = now + Math.max(0, 30 + gauss(rng) * 45); }

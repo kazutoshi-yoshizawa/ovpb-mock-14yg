@@ -10,7 +10,7 @@
 
   M.AUTO_LAUNCH = 3000;      // さわらなければ自動で打ち出すまで
   M.OVERTIME_MAX = 9000;     // 時間切れのあと、ボールが落ちるのを待つ最大
-  var STEP_MS = 1000 / T.HZ;
+  var STEP_MS = 1000 / T.HZ, FLIP_Y = T.flippers[0].y;
   var FLY_MS = { three: 620, dunk: 520, balto: 420 }, NET_MS = 520;
   var RELAUNCH = { turnover: 900, retry: 450, quick: 250 };   // 落ちてから、次のボールがランチャーに出るまで
 
@@ -171,7 +171,7 @@
   function fly(m, b) {
     var f = b.fly; f.t += STEP_MS;
     var k = Math.min(1, f.t / f.dur);
-    if (f.kind === "net") { b.x = T.GOAL.x; b.y = T.GOAL.y + 22 * k; }
+    if (f.kind === "net") { b.x = T.GOAL.x; b.y = T.GOAL.y + (T.GOAL.net - 4) * k; }
     else {
       b.x = f.x0 + (f.x1 - f.x0) * k; b.y = f.y0 + (f.y1 - f.y0) * k;
       if (f.kind === "three") b.y -= Math.sin(k * Math.PI) * 70;           // 山なり
@@ -195,7 +195,7 @@
     var ev = L.baltoSave(m.score); ev.side = side; ev.left = m.baltoLeft; emit(m, ev);
     b.held = true;
     var dir = side ? -1 : 1;
-    b.fly = { kind: "balto", t: 0, dur: FLY_MS.balto, x0: b.x, y0: b.y, x1: T.CX - dir * 72, y1: 440, done: function () {
+    b.fly = { kind: "balto", t: 0, dur: FLY_MS.balto, x0: b.x, y0: b.y, x1: T.CX - dir * 72, y1: FLIP_Y - 80, done: function () {
       b.held = false; b.out = false; b.vx = dir * (40 + m.rng() * 60); b.vy = -(560 + m.rng() * 80); b.track = null;
     } };
   }
@@ -233,7 +233,7 @@
     if (m.clock - k.at < 250) return;
     k.at = m.clock; k.log.push({ x: b.x, y: b.y });
     if (k.log.length > 24) k.log.shift();
-    var onUp = m.world.flippers.some(function (f) { return f.up && Math.abs(b.x - f.x) < 80 && b.y > 440; });   // フリッパーを上げて止めているとき
+    var onUp = m.world.flippers.some(function (f) { return f.up && Math.abs(b.x - f.x) < 80 && b.y > FLIP_Y - 80; });   // フリッパーを上げて止めているとき
     function box(n) {
       if (k.log.length < n) return Infinity;
       var a = k.log.slice(-n), xs = a.map(function (p) { return p.x; }), ys = a.map(function (p) { return p.y; });

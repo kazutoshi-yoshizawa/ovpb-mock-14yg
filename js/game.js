@@ -13,7 +13,7 @@
     fx: null, clock: 0, timers: [], running: false, raf: 0, lastFrame: 0, paused: false, active: false,
     reduce: false, separate: false, onHalfEnd: null, best: { score: 0, timeline: null }, played: [], bonus: 0
   };
-  function newFx() { return { particles: [], texts: [], rings: [], shocks: [], shake: 0, post: [0, 0, 0, 0, 0], hc: 0, lane: [0, 0, 0], target: [0, 0, 0, 0, 0], balto: [0, 0], net: 0, netBig: false, trail: [] }; }
+  function newFx() { return { particles: [], texts: [], rings: [], shocks: [], post: [0, 0, 0, 0, 0], hc: 0, lane: [0, 0, 0], target: [0, 0, 0, 0, 0], balto: [0, 0], net: 0, netBig: false, trail: [], names: {}, zoom: 0 }; }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
   G.esc = esc;
@@ -36,11 +36,10 @@
     var cs = getComputedStyle(scr), used = 0;                 // 台に使える高さ＝画面 − ほかの部品
     Array.prototype.forEach.call(scr.children, function (el) {
       if (el === area || getComputedStyle(el).position === "absolute") return;
-      var st = getComputedStyle(el);
-      used += el.offsetHeight + (el.classList.contains("callband") ? 8 : parseFloat(st.marginTop) || 0);
+      used += el.offsetHeight;
     });
-    var h = scr.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - used - 6;
-    var k = Math.max(0.5, Math.min((area.clientWidth - 6) / T.W, h / T.H, 1.4));
+    var h = scr.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - used - 6;   // 上下に 3px ずつあける
+    var k = Math.max(0.5, Math.min((area.clientWidth - 4) / T.W, h / T.H, 1.4));
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     G.k = k; G.dpr = dpr; G.W = Math.round(T.W * k); G.H = Math.round(T.H * k);
     G.canvas.width = Math.round(G.W * dpr); G.canvas.height = Math.round(G.H * dpr);
@@ -77,8 +76,8 @@
       Faces.draw(g, m, c, cy, R - 2.5);
       g.lineWidth = 5; g.strokeStyle = lit ? "#ED6D00" : "#D8D8DE"; g.beginPath(); g.arc(c, cy, R - 2.5, 0, 7); g.stroke();
       g.lineWidth = 1.4; g.strokeStyle = lit ? "#FFC48A" : "#77777f"; g.beginPath(); g.arc(c, cy, R - 0.6, 0, 7); g.stroke();
-      if (Faces.hasPhoto(m)) pill(g, "#" + m.number, c, cy + R - 3, 14, lit ? "#ED6D00" : "#111113", "#fff", lit ? "#0B0B0C" : "#D8D8DE");
-      pill(g, pos, c - R + 4, cy - R + 5, 9.5, "#111113", "#FFB066", "#55555c");
+      if (Faces.hasPhoto(m)) pill(g, "#" + m.number, c, cy + R - 3, 16, lit ? "#ED6D00" : "#111113", "#fff", lit ? "#0B0B0C" : "#D8D8DE");
+      pill(g, pos, c - R + 5, cy - R + 5, 11, "#111113", "#FFB066", "#55555c");
     });
   }
   function buildSprites() {
@@ -140,44 +139,48 @@
     for (i = 0; i < 18; i++) {                                 // 木目（板の継ぎ目と、板ごとのわずかな濃淡）
       g.fillStyle = "rgba(237,140,60," + (0.018 + 0.03 * ((i * 7) % 5) / 5) + ")"; g.fillRect(i * 23, 0, 23, T.H);
       g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(i * 23, 0, 0.9, T.H);
-      for (var j = 0; j < 5; j++) g.fillRect(i * 23, ((i * 71) % 130) + j * 130, 23, 0.8);
+      for (var j = 0; j < 6; j++) g.fillRect(i * 23, ((i * 71) % 130) + j * 130, 23, 0.8);
     }
     // ベースラインの外＝応援席
-    g.fillStyle = "rgba(8,8,9,.62)"; g.fillRect(0, 0, T.W, 98);
+    var base = 92, ft = T.targets[0].y, pw = 68;               // ベースライン・フリースローライン（的の並び）・ペイントエリアの幅の半分
+    g.fillStyle = "rgba(8,8,9,.62)"; g.fillRect(0, 0, T.W, base);
     // ペイントエリア・フリースローライン・3P ライン・センターサークル
-    g.fillStyle = "rgba(237,109,0,.17)"; g.fillRect(126, 98, 120, 306);
-    g.lineWidth = 2.4; g.strokeStyle = "rgba(255,255,255,.62)";
-    g.beginPath(); g.moveTo(T.LEFT, 98); g.lineTo(T.RIGHT, 98); g.stroke();
-    g.strokeRect(126, 98, 120, 306);
-    g.beginPath(); g.arc(cx, 404, 60, 0, Math.PI); g.stroke();
-    g.setLineDash([7, 7]); g.beginPath(); g.arc(cx, 404, 60, Math.PI, Math.PI * 2); g.stroke(); g.setLineDash([]);
-    g.beginPath(); g.moveTo(60, 98); g.lineTo(60, 232); g.ellipse(cx, 232, 126, 254, 0, Math.PI, 0, true); g.lineTo(312, 98); g.stroke();
-    g.beginPath(); g.arc(cx, 604, 66, Math.PI, 0); g.stroke();
+    g.fillStyle = "rgba(237,109,0,.17)"; g.fillRect(cx - pw, base, pw * 2, ft - base);
+    g.lineWidth = 2.8; g.strokeStyle = "rgba(255,255,255,.62)";
+    g.beginPath(); g.moveTo(T.LEFT, base); g.lineTo(T.RIGHT, base); g.stroke();
+    g.strokeRect(cx - pw, base, pw * 2, ft - base);
+    g.beginPath(); g.arc(cx, T.GOAL.y, 62, 0.12, Math.PI - 0.12); g.stroke();      // ゴール下の半円
+    g.beginPath(); g.arc(cx, ft, pw, 0, Math.PI); g.stroke();
+    g.setLineDash([7, 7]); g.beginPath(); g.arc(cx, ft, pw, Math.PI, Math.PI * 2); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.moveTo(60, base); g.lineTo(60, 262); g.ellipse(cx, 262, 126, 312, 0, Math.PI, 0, true); g.lineTo(312, base); g.stroke();
+    g.beginPath(); g.arc(cx, T.H + 4, 72, Math.PI, 0); g.stroke();
     // 3P レーン
+    var th = T.THREE;
     [T.LEFT + 1, 313].forEach(function (x) {
-      var gr = g.createLinearGradient(0, 200, 0, 350);
+      var gr = g.createLinearGradient(0, th.y0, 0, th.y1);
       gr.addColorStop(0, "rgba(237,109,0,0)"); gr.addColorStop(1, "rgba(237,109,0,.34)");
-      g.fillStyle = gr; g.fillRect(x, 200, 52, 150);
+      g.fillStyle = gr; g.fillRect(x, th.y0, 52, th.y1 - th.y0);
     });
-    g.lineWidth = 4; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#FF9A3C";
-    [33, 339].forEach(function (x) { chevrons(g, x, 306, 214, 4, 12, 8, 0.75, 0.16); });
-    font(g, 18); g.fillStyle = "#FFB066"; g.fillText("3P", 33, 329); g.fillText("3P", 339, 329);
+    g.lineWidth = 4.5; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#FF9A3C";
+    [33, 339].forEach(function (x) { chevrons(g, x, th.gate - 32, th.y0 + 16, 5, 13, 9, 0.75, 0.16); });
+    font(g, 20); g.fillStyle = "#FFB066"; g.fillText("3P", 33, th.gate - 7); g.fillText("3P", 339, th.gate - 7);
     // DUNK のランプ
-    var rg = g.createLinearGradient(0, 322, 0, 160);
+    var ry = T.RAMP.y, top = T.GOAL.y + T.GOAL.net;
+    var rg = g.createLinearGradient(0, ry + 10, 0, top);
     rg.addColorStop(0, "rgba(237,109,0,.75)"); rg.addColorStop(1, "rgba(237,109,0,.12)");
-    g.fillStyle = rg; g.beginPath(); g.moveTo(cx - 17, 326); g.lineTo(cx + 17, 326); g.lineTo(cx + 11, 160); g.lineTo(cx - 11, 160); g.closePath(); g.fill();
-    g.lineWidth = 1.6; g.strokeStyle = "rgba(255,176,102,.8)"; g.stroke();
-    g.lineWidth = 4; g.strokeStyle = "#fff"; chevrons(g, cx, 302, 254, 3, 11, 8, 0.85, 0.35);
-    pill(g, "DUNK", cx, 336, 12, "#ED6D00", "#fff");
+    g.fillStyle = rg; g.beginPath(); g.moveTo(cx - 19, ry + 14); g.lineTo(cx + 19, ry + 14); g.lineTo(cx + 12, top); g.lineTo(cx - 12, top); g.closePath(); g.fill();
+    g.lineWidth = 1.8; g.strokeStyle = "rgba(255,176,102,.8)"; g.stroke();
+    g.lineWidth = 4.5; g.strokeStyle = "#fff"; chevrons(g, cx, ry - 8, ry - 66, 4, 12, 9, 0.85, 0.35);
+    pill(g, "DUNK", cx, ry + 26, 14, "#ED6D00", "#fff");
     // バルトの持ち場・ランチャーの通り道
     g.fillStyle = "rgba(0,0,0,.4)"; g.fillRect(T.RIGHT, 120, 30, T.H);
+    var gd = T.GUIDE, fl = T.flippers;
     [0, 1].forEach(function (s) {
+      var wall = s ? T.RIGHT : T.LEFT, gx = s ? 372 - gd.x : gd.x, fx = fl[s].x;
       g.fillStyle = "rgba(0,0,0,.42)"; g.beginPath();
-      if (!s) { g.moveTo(T.LEFT, 440); g.lineTo(38, 440); g.lineTo(98, 520); g.lineTo(98, 600); g.lineTo(T.LEFT, 600); }
-      else { g.moveTo(T.RIGHT, 440); g.lineTo(334, 440); g.lineTo(274, 520); g.lineTo(274, 600); g.lineTo(T.RIGHT, 600); }
-      g.fill();
+      g.moveTo(wall, gd.y); g.lineTo(gx, gd.y); g.lineTo(fx, fl[s].y); g.lineTo(fx, T.H); g.lineTo(wall, T.H); g.fill();
     });
-    g.lineWidth = 2.5; g.strokeStyle = "rgba(255,154,60,.55)"; chevrons(g, T.LANE.x, 500, 170, 6, 7, 6, 0.6, 0.6);
+    g.lineWidth = 2.5; g.strokeStyle = "rgba(255,154,60,.55)"; chevrons(g, T.LANE.x, T.LANE.y - 60, 170, 7, 7, 6, 0.6, 0.6);
     g.restore();
     // 壁
     T.walls.forEach(function (w) {
@@ -191,9 +194,12 @@
     });
     g.lineWidth = 4; g.strokeStyle = "#ED6D00"; field(g); g.stroke();
     // バックボード
-    var y = T.GOAL.y;
-    g.fillStyle = "#EDEDEF"; g.strokeStyle = "#0B0B0C"; g.lineWidth = 2; roundRect(g, cx - 40, y - 36, 80, 32, 4); g.fill(); g.stroke();
-    g.strokeStyle = "#ED6D00"; g.lineWidth = 2.5; g.strokeRect(cx - 15, y - 24, 30, 18);
+    var bd = T.GOAL.board;
+    g.fillStyle = "rgba(0,0,0,.45)"; roundRect(g, cx - bd.w / 2 + 2, bd.y + 5, bd.w, bd.h, 6); g.fill();
+    g.fillStyle = "#EDEDEF"; g.strokeStyle = "#0B0B0C"; g.lineWidth = 2; roundRect(g, cx - bd.w / 2, bd.y, bd.w, bd.h, 6); g.fill(); g.stroke();
+    g.strokeStyle = "#ED6D00"; g.lineWidth = 3; roundRect(g, cx - bd.w / 2 + 4, bd.y + 4, bd.w - 8, bd.h - 8, 3); g.stroke();
+    g.strokeRect(cx - 21, bd.y + 14, 42, bd.h - 19);
+    g.fillStyle = "#55555c"; g.fillRect(cx - 8, bd.y + bd.h - 3, 16, T.GOAL.y - bd.y - bd.h + 1);   // リングの付け根
     [T.BOARD_PEG, T.PEG].forEach(function (p) {
       g.fillStyle = "#ED6D00"; g.beginPath(); g.arc(cx, p.y, p.r, 0, 7); g.fill(); g.lineWidth = 1.5; g.strokeStyle = "#0B0B0C"; g.stroke();
       g.fillStyle = "#FFD0A0"; g.beginPath(); g.arc(cx - p.r * 0.3, p.y - p.r * 0.3, p.r * 0.35, 0, 7); g.fill();
@@ -209,8 +215,8 @@
     G.m = Match.create({ lineup: G.court.map(id), crew: G.crew.map(id), seed: o.seed });
     G.st = { cue: { stage: 0, plus: 0 }, cueHold: 0, buzzer: false }; G.bonus = 0;
     G.best = { score: o.best || 0, timeline: o.bestTimeline || null };
-    G.fx = newFx(); G.timers = []; G.paused = false; bt = null; mvpKey = ""; hcShown = null; callKey = "";
-    G.resize(); resetRace(); resetHc(); showIdleCall(); G.updateHud();
+    G.fx = newFx(); G.timers = []; G.paused = false; bt = null; mvpKey = ""; hcShown = null;
+    G.resize(); resetRace(); resetHc(); G.updateHud();
   };
   function id(m) { return m.id; }
   G.applySubs = function (subs) {
@@ -219,13 +225,13 @@
   };
   G.startHalf = function (half) {
     G.resize(); G.active = true; G.paused = false; G.fx = newFx(); clearPress();
-    G.m.startHalf(half); G.st.cueHold = G.clock + 1200; callKey = ""; showIdleCall();
+    G.m.startHalf(half); G.st.cueHold = G.clock + 1200; guide(half === 1);
     bigText(half === 1 ? "ティップオフ！" : "後半スタート！", "start", { ms: 1200, top: 45 });
     Sound.play("whistle"); G.updateHud(); updateMvp(); loop.start();
   };
   G.score = function () { return G.m ? G.m.score.score : 0; };
   G.addScore = function (n) { G.m.score.score += n; G.updateHud(); };
-  G.stop = function () { loop.stop(); G.active = false; clearPress(); clearBig(); };
+  G.stop = function () { loop.stop(); G.active = false; clearPress(); clearBig(); guide(false); };
   G.pause = function () { if (!G.active || G.paused || G.m.phase === "done") return false; G.paused = true; clearPress(); return true; };
   G.resume = function () { G.paused = false; G.lastFrame = performance.now(); };
 
@@ -302,9 +308,11 @@
     G.clock += dt; runTimers(); applyInput();
     m.update(dt).forEach(onEvent);
     hint(!!(G.active && m.lane && !m.lane.auto && !m.lane.charging));
+    if (guideOn && !m.frozen) guide(false);                 // 打ち出した
     if (G.active) { checkBestCue(); checkHc(); G.updateHud(dt); }
     [fx.post, fx.lane, fx.target, fx.balto].forEach(function (a) { decay(a, dt); });
-    fx.hc = Math.max(0, fx.hc - dt); fx.net = Math.max(0, fx.net - dt); fx.shake = Math.max(0, fx.shake - dt * 0.03);
+    fx.hc = Math.max(0, fx.hc - dt); fx.net = Math.max(0, fx.net - dt); fx.zoom = Math.max(0, fx.zoom - dt);
+    Object.keys(fx.names).forEach(function (k) { var q = fx.names[k]; q.t += dt; if (q.t >= q.life) delete fx.names[k]; });
     fx.particles = fx.particles.filter(function (p) {
       p.t += dt; if (p.spark) { p.vx *= 0.97; p.vy = p.vy * 0.97 + 0.00025 * dt; } else p.vy += 0.0007 * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; return p.t < p.life;
@@ -325,14 +333,15 @@
       case "flip": Sound.play("flipper"); break;
       case "bump": if (e.v > 140) Sound.play(e.what === "rim" || e.what === "board" ? "rimtap" : e.what === "flipper" ? "bat" : "wall", Math.min(1, e.v / 700)); break;
       case "post":
-        p = T.posts[e.slot]; fx.post[e.slot] = 260;
-        ring(p.x, p.y, T.POST_R, 34, "255,140,40", 380); sparks(p.x, p.y, 7, 1);
-        floatText("+" + e.pts.toLocaleString(), p.x, p.y - T.POST_R - 10, e.pts >= 300 ? 21 : 17, s.cheer > 0 ? "#FFE2B8" : "#fff");
+        p = T.posts[e.slot]; fx.post[e.slot] = POST_MS;
+        ring(p.x, p.y, T.POST_R, 52, "255,140,40", 480, 9); ring(p.x, p.y, T.POST_R - 2, 26, "255,190,110", 340, 5); sparks(p.x, p.y, 10, 1.3);
+        var sd = e.slot === 4 ? -1 : (p.x < T.CX) === (e.slot >= 2) ? 1 : -1;    // 得点の数字は、名前とぶつからない側へ（SF・PF は内、PG・SG は外、C は左）
+        floatText("+" + e.pts.toLocaleString(), p.x + sd * (T.POST_R + 24), p.y - 14, e.pts >= 300 ? 23 : 19, s.cheer > 0 ? "#FFE2B8" : "#fff");
         Sound.play("post", s.pass); vibrate(8);
-        callPost(G.members[e.id], e); updateMvp();
+        callPost(G.members[e.id], e.slot); updateMvp();
         if (e.five) {
           bigText("ALL FIVE!", "t2", { sub: "全員にパス！ +" + e.five.toLocaleString(), pr: 3, ms: 1300 }); Sound.play("allfive"); vibrate(30);
-          T.posts.forEach(function (q) { ring(q.x, q.y, T.POST_R, 60, "255,200,112", 620); }); confetti(T.CX, 280, 40, 1.4);
+          T.posts.forEach(function (q) { ring(q.x, q.y, T.POST_R, 66, "255,200,112", 680, 7); }); confetti(T.CX, 330, 40, 1.5);
         }
         break;
       case "shoot": Sound.play("swish"); vibrate(15); if (e.kind === "dunk") Sound.play("riserup"); break;
@@ -342,16 +351,16 @@
         Sound.play("target", s.targets.filter(Boolean).length); break;
       case "fast": bigText("FAST BREAK!", "t3", { sub: "速攻！ ボールが 3 個に", pr: 4, ms: 1500 }); Sound.play("fastbreak"); vibrate([30, 40, 30]); rain(50); break;
       case "lane":
-        fx.lane[e.i] = 420; p = T.lanes[e.i]; ring(p.x, p.y - 4, 16, 22, "255,154,60", 420); floatText("+" + e.pts.toLocaleString(), p.x, p.y + 32, 15, "#FFC870");
-        Sound.play("lane", s.lanes.filter(Boolean).length); callCrew(G.members[e.id]); break;
+        fx.lane[e.i] = 420; p = T.lanes[e.i]; ring(p.x, p.y - 4, 16, 26, "255,154,60", 460);
+        Sound.play("lane", s.lanes.filter(Boolean).length); callCrew(G.members[e.id], e); break;
       case "cheer": bigText("CHEER TIME!", "t2", { sub: "10 秒間、選手ポストの得点 2 倍", pr: 4, ms: 1500 }); Sound.play("great", 1.6); rain(50); break;
       case "hc":
-        fx.hc = 320; ring(T.HC.x, T.HC.y, T.HC.r, 34, "242,185,44", 460); goldSparks(T.HC, 14, 1.3); floatText("+" + e.pts.toLocaleString(), T.HC.x + 24, T.HC.y - 32, 17, "#FFD65A");
+        fx.hc = 320; ring(T.HC.x, T.HC.y, T.HC.r, 34, "242,185,44", 460); goldSparks(T.HC, 14, 1.3); floatText("+" + e.pts.toLocaleString(), T.HC.x + 40, T.HC.y - 22, 19, "#FFD65A");
         Sound.play("hcpick"); vibrate(15); bumpHc();
         if (!G.reduce && window.FX) FX.fly(toScreen(T.HC), FX.centerOf($("hc-badge")), 5, GOLD.parts);
-        if (e.up) hcPending = e.up; else callHc(e.n);
+        callHc(); if (e.up) hcPending = e.up;
         break;
-      case "boost": bigText("ブースト！", "fever", { sub: "得点" + boostText() + "・時計ストップ", pr: 4, ms: 1500 }); Sound.play("fever"); vibrate([20, 30, 20, 30, 40]); rain(60); confetti(T.CX, 240, 50, 1.6); break;
+      case "boost": bigText("ブースト！", "fever", { sub: "得点" + boostText() + "・時計ストップ", pr: 4, ms: 1500 }); Sound.play("fever"); vibrate([20, 30, 20, 30, 40]); rain(60); confetti(T.CX, 300, 50, 1.6); break;
       case "end": if (e.what === "fast") Sound.play("squeak"); break;
       case "bench": sparks(e.x, e.y, 8, 0.8); break;
       case "balto":
@@ -359,7 +368,7 @@
         bigText("バルト、ナイスセーブ！", "normal", { pr: 2, ms: 1200, size: 27, sub: e.left ? "このハーフはあと " + e.left + " 回" : null }); Sound.play("balto"); vibrate(25); break;
       case "drain": if (!e.last) Sound.play("drop"); break;
       case "retry": bigText("やり直し！", "normal", { sub: "時計は止まっています", pr: 2, ms: 1000 }); Sound.play("retry"); break;
-      case "turnover": bigText("ターンオーバー", "off", { sub: "パス回しは数え直し", pr: 2, ms: 1200 }); Sound.play("turnover"); callKey = ""; combo(0); break;
+      case "turnover": bigText("ターンオーバー", "off", { sub: "パス回しは数え直し", pr: 2, ms: 1200 }); Sound.play("turnover"); break;
       case "timeup": timeUp(e); break;
       case "halfend": halfEnd(e); break;
     }
@@ -368,11 +377,12 @@
     var fx = G.fx, x = T.GOAL.x, y = T.GOAL.y, a = e.assist == null ? null : G.court[e.assist], dunk = e.kind === "dunk";
     var sub = "+" + e.pts.toLocaleString() + (a ? "　アシスト #" + a.number + " " + a.name : "");
     fx.net = 700; fx.netBig = dunk;
-    ring(x, y, 24, dunk ? 90 : 56, "255,154,60", 560); sparks(x, y + 8, dunk ? 26 : 16, 1.5); confetti(x, y, dunk ? 50 : 26, 1.4);
+    if (e.kind !== "two" && !G.reduce) fx.zoom = ZOOM_MS;
+    ring(x, y, 30, dunk ? 110 : 66, "255,154,60", 560); sparks(x, y + 8, dunk ? 30 : 18, 1.7); confetti(x, y, dunk ? 56 : 30, 1.6);
     if (e.buzzer) { G.st.buzzer = true; bigText("ブザービーター！", "dunk", { sub: sub, pr: 5, ms: 1700 }); Sound.play("amazing", 1.4); rain(90); }
-    else bigText(L.SHOT_NAMES[e.kind], dunk ? "dunk" : "t2", { sub: sub, pr: dunk ? 4 : 3, ms: dunk ? 1600 : 1300, size: dunk ? 60 : 44, top: 44 });
+    else bigText(L.SHOT_NAMES[e.kind], dunk ? "dunk" : "t2", { sub: sub, pr: dunk ? 4 : 3, ms: dunk ? 1600 : 1300, size: dunk ? 66 : 50, top: 46 });
     if (dunk) {
-      Sound.play("dunk"); vibrate([40, 40, 60]); if (!G.reduce) { fx.shake = 9; fx.shocks.push({ x: x, y: y, t: 0, life: 650 }); }
+      Sound.play("dunk"); vibrate([40, 40, 60]); if (!G.reduce) fx.shocks.push({ x: x, y: y, t: 0, life: 750 });
       rain(70);
     } else { Sound.play("score"); vibrate(30); }
   }
@@ -391,7 +401,7 @@
   function toScreen(p) { var c = FX.centerOf(G.canvas); return { x: c.x + (p.x - T.W / 2) * G.k, y: c.y + (p.y - T.H / 2) * G.k }; }
   function rain(n) { if (window.FX && !G.reduce) FX.rain(n, { spread: 500, life: 2200, fill: 0.35 }); }
   function room(n) { return Math.max(0, Math.min(G.reduce ? Math.ceil(n / 5) : n, L.FX_PARTICLE_BUDGET - G.fx.particles.length)); }
-  function ring(x, y, r, grow, color, life) { if (G.reduce) grow *= 0.4; G.fx.rings.push({ x: x, y: y, r: r, grow: grow, color: color, t: 0, life: life }); }
+  function ring(x, y, r, grow, color, life, w) { if (G.reduce) { grow *= 0.4; w = Math.min(w || 5, 5); } G.fx.rings.push({ x: x, y: y, r: r, grow: grow, color: color, t: 0, life: life, w: w || 5 }); }
   function spark(x, y, n, power, colors) {
     for (var i = room(n); i > 0; i--) {
       var a = Math.random() * 6.283, sp = (0.06 + Math.random() * 0.2) * power;
@@ -408,7 +418,7 @@
     }
   }
   function floatText(text, x, y, size, color) {
-    G.fx.texts.push({ text: text, x: Math.max(26, Math.min(T.W - 40, x)), y: Math.max(14, y), size: size, color: color, t: 0, life: 750 });
+    G.fx.texts.push({ text: text, x: Math.max(28, Math.min(T.W - 42, x)), y: Math.max(14, y), size: size, color: color, t: 0, life: 750 });
     if (G.fx.texts.length > 14) G.fx.texts.shift();
   }
   function vibrate(pattern) {
@@ -432,7 +442,7 @@
     var main = document.createElement("span"); main.className = "bt-main"; main.textContent = text; el.appendChild(main);
     var wide = /^[\x20-\x7e]+$/.test(text) ? 0.68 : 1.03;
     el.style.fontSize = Math.round(Math.min(opts.size || BT_SIZE[kind] || 34, G.W * 0.94 / (text.length * wide))) + "px";
-    el.style.top = (opts.top || 31) + "%"; el.style.animationDuration = (opts.ms || 1500) + "ms";
+    el.style.top = (opts.top || 46) + "%"; el.style.animationDuration = (opts.ms || 1500) + "ms";
     if (opts.sub) { var sb = document.createElement("small"); sb.className = "bt-sub"; sb.textContent = opts.sub; el.appendChild(sb); }
     layer.appendChild(el);
     bt = { pr: pr, until: now + (opts.ms || 1500) * 0.75 };
@@ -443,13 +453,20 @@
   function hint(on) { if (on !== hintOn) { hintOn = on; $("launch-hint").hidden = !on; } }
 
   /* ---------- 描画 ---------- */
-  function postScale(t) { var k = t / 260; return 1 + (G.reduce ? 0.05 : 0.17) * Math.sin(k * Math.PI) * k; }
+  var POST_MS = 420, ZOOM_MS = 900;
+  /** 当たったときのはずみ：ぐっと大きくなり、少し行きすぎて戻る（t は残り時間） */
+  function postScale(t) {
+    if (t <= 0) return 1;
+    var q = 1 - t / POST_MS;
+    return 1 + (G.reduce ? 0.05 * Math.sin(q * Math.PI) : 0.72 * Math.exp(-3.2 * q) * Math.sin(Math.min(1, q * 5) * Math.PI / 2) * Math.cos(q * 6.5) * (1 - q));
+  }
+  /** DUNK・3P：ゴールへ少し寄って戻る（最大 1.07 倍） */
+  function zoomNow() { var q = 1 - G.fx.zoom / ZOOM_MS; return G.fx.zoom > 0 && !G.reduce ? 1 + 0.07 * Math.pow(Math.sin(q * Math.PI), 2) : 1; }
   function draw(now) {
     var g = G.g, m = G.m, s = m && m.score, fx = G.fx, z = G.k * G.dpr, i;
     if (!m || !art.floor) return;
-    var ox = 0, oy = 0;
-    if (fx.shake > 0 && !G.reduce) { ox = Math.sin(now / 23) * fx.shake * 0.6; oy = Math.cos(now / 29) * fx.shake * 0.6; }
-    g.setTransform(z, 0, 0, z, ox * z, oy * z);
+    var zm = zoomNow(); G.zoomNow = zm;
+    g.setTransform(z * zm, 0, 0, z * zm, T.GOAL.x * (1 - zm) * z, T.GOAL.y * (1 - zm) * z);
     g.drawImage(art.floor, 0, 0, T.W, T.H);
     drawCountdown(g);
     // 応援レーン
@@ -463,9 +480,9 @@
       var down = s.targets[i], b = fx.target[i] / 320;
       g.save(); g.translate(t.x, t.y);
       if (down) { g.scale(1, G.reduce ? 0.72 : 0.72 + 0.28 * b); }
-      roundRect(g, -t.half, -11, t.half * 2, 22, 4);
+      roundRect(g, -t.half - 2, -12, t.half * 2 + 4, 24, 4);
       g.fillStyle = down ? "#2A1A0C" : "#F1F1F3"; g.fill(); g.lineWidth = 2; g.strokeStyle = down ? "#ED6D00" : "#0B0B0C"; g.stroke();
-      font(g, 17); g.fillStyle = down ? "#FF9A3C" : "#111113"; g.fillText(L.VIKES[i], 0, 1); g.restore();
+      font(g, 19); g.fillStyle = down ? "#FF9A3C" : "#111113"; g.fillText(L.VIKES[i], 0, 1); g.restore();
     });
     // バルト
     T.BALTO.forEach(function (b, i) {
@@ -473,23 +490,23 @@
       g.globalAlpha = left > 0 || k > 0 ? 1 : 0.35;
       put(g, art.balto, b.x + (G.reduce ? 0 : (i ? -1 : 1) * Math.sin(k * Math.PI) * 14), b.y - (G.reduce ? 0 : Math.sin(k * Math.PI) * 22), 1 + 0.35 * Math.sin(k * Math.PI));
       g.globalAlpha = 1;
-      for (var n = 0; n < L.P.BALTO_PER_HALF; n++) { g.fillStyle = n < left ? "#FF9A3C" : "#4a4a50"; g.beginPath(); g.arc(b.x - 5 + n * 10, b.y + 32, 3.2, 0, 7); g.fill(); }
+      for (var n = 0; n < L.P.BALTO_PER_HALF; n++) { g.fillStyle = n < left ? "#FF9A3C" : "#4a4a50"; g.beginPath(); g.arc(b.x - 5 + n * 10, b.y + 33, 3.4, 0, 7); g.fill(); }
     });
     // 選手ポスト
     var lead = leader();
     T.posts.forEach(function (p, i) {
       if (s.cheer > 0) { g.strokeStyle = "rgba(255,200,112,.75)"; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, T.POST_R + 5, 0, 7); g.stroke(); }
       put(g, art.post[i][s.five[i] ? 1 : 0], p.x, p.y, postScale(fx.post[i]));
-      if (lead && lead === s.lineup[i]) crown(g, p.x, p.y - T.POST_R - 6);
+      if (lead && lead === s.lineup[i] && !((i === 2 || i === 3) && fx.names["p" + i])) crown(g, p.x, p.y - T.POST_R - 6);
     });
     put(g, art.hc, T.HC.x, T.HC.y, 1 + 0.2 * Math.sin(fx.hc / 320 * Math.PI));
     drawFlippers(g); drawLauncher(g, m);
     fx.rings.forEach(function (r) {
-      var k = r.t / r.life; g.strokeStyle = "rgba(" + r.color + "," + 0.9 * (1 - k) + ")"; g.lineWidth = 5 * (1 - k) + 0.5;
+      var k = r.t / r.life; g.strokeStyle = "rgba(" + r.color + "," + 0.9 * (1 - k) + ")"; g.lineWidth = r.w * (1 - k) + 0.5;
       g.beginPath(); g.arc(r.x, r.y, r.r + r.grow * (1 - Math.pow(1 - k, 2)), 0, 7); g.stroke();
     });
     fx.shocks.forEach(function (k0) {
-      var k = k0.t / k0.life, r = 20 + 280 * (1 - Math.pow(1 - k, 2)); g.strokeStyle = "rgba(255,154,60," + 0.8 * (1 - k) + ")"; g.lineWidth = 11 * (1 - k) + 1;
+      var k = k0.t / k0.life, r = 26 + 320 * (1 - Math.pow(1 - k, 2)); g.strokeStyle = "rgba(255,154,60," + 0.8 * (1 - k) + ")"; g.lineWidth = 11 * (1 - k) + 1;
       g.beginPath(); g.ellipse(k0.x, k0.y, r, r * 0.6, 0, 0, 7); g.stroke();
     });
     // ボール（ゴールの中の球は、ネットより奥・リングより下に）
@@ -510,6 +527,7 @@
       font(g, t.size); g.lineWidth = t.size * 0.26; g.strokeStyle = "#000"; g.strokeText(t.text, t.x, y); g.fillStyle = t.color; g.fillText(t.text, t.x, y);
     });
     g.globalAlpha = 1;
+    drawNames(g);
   }
   function drawBall(g, b) {
     var z = 1 + 0.45 * (b.lift || 0), d = 3 + 12 * (b.lift || 0);
@@ -519,13 +537,13 @@
   function drawGoal(g, now) {
     var x = T.GOAL.x, y = T.GOAL.y, R = T.GOAL.rim, n = G.fx.net / 700, sw = 0, st = 1;
     if (n > 0 && !G.reduce) { sw = Math.sin((1 - n) * 22) * n * 5; st = 1 + 0.25 * Math.sin(Math.min(1, (1 - n) * 3) * Math.PI); if (G.fx.netBig) y += Math.sin((1 - n) * 30) * n * 3; }
-    g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 1.3; g.beginPath();
-    var h = 26 * st, i;
+    g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 1.6; g.beginPath();
+    var h = T.GOAL.net * st, i;
     for (i = 0; i <= 6; i++) { g.moveTo(x - R + R * 2 * i / 6, y); g.lineTo(x - R * 0.55 + R * 1.1 * i / 6 + sw, y + h); }
-    for (i = 1; i <= 2; i++) { var w = R * (1 - 0.17 * i); g.moveTo(x - w + sw * i / 3, y + h * i / 3); g.lineTo(x + w + sw * i / 3, y + h * i / 3); }
+    for (i = 1; i <= 3; i++) { var w = R * (1 - 0.12 * i); g.moveTo(x - w + sw * i / 4, y + h * i / 4); g.lineTo(x + w + sw * i / 4, y + h * i / 4); }
     g.stroke();
-    g.strokeStyle = "#0B0B0C"; g.lineWidth = 7; g.beginPath(); g.ellipse(x, y, R, 6, 0, 0, 7); g.stroke();
-    g.strokeStyle = "#FF7A14"; g.lineWidth = 4.5; g.beginPath(); g.ellipse(x, y, R, 6, 0, 0, 7); g.stroke();
+    g.strokeStyle = "#0B0B0C"; g.lineWidth = 8.5; g.beginPath(); g.ellipse(x, y, R, 7.5, 0, 0, 7); g.stroke();
+    g.strokeStyle = "#FF7A14"; g.lineWidth = 5.5; g.beginPath(); g.ellipse(x, y, R, 7.5, 0, 0, 7); g.stroke();
   }
   function drawFlippers(g) {
     G.m.world.flippers.forEach(function (f) {
@@ -543,8 +561,8 @@
     var x = T.LANE.x, ln = m.lane, c = ln && !ln.auto ? ln.charge : 0, y = T.LANE.floor + c * 10;
     g.fillStyle = "#8E8E96"; g.fillRect(x - 11, y, 22, 5); g.fillStyle = "#55555c"; g.fillRect(x - 3, y + 5, 6, T.H - y);
     if (c > 0) {                                               // 強さのめもり
-      g.fillStyle = "rgba(0,0,0,.6)"; g.fillRect(T.RIGHT - 12, 460, 8, 110);
-      g.fillStyle = "#FF9A3C"; g.fillRect(T.RIGHT - 11, 569 - 108 * c, 6, 108 * c);
+      g.fillStyle = "rgba(0,0,0,.6)"; g.fillRect(T.RIGHT - 12, T.LANE.y - 100, 8, 110);
+      g.fillStyle = "#FF9A3C"; g.fillRect(T.RIGHT - 11, T.LANE.y + 9 - 108 * c, 6, 108 * c);
     }
   }
   function crown(g, x, y) {
@@ -559,12 +577,12 @@
     var n = countNow(); if (!n) return;
     if (cdFor !== n) {
       cdFor = n; cdArt = document.createElement("canvas");
-      LED.draw(cdArt, n, { pitch: 9.6 * G.k, thick: 2, len: 5, color: "red", glow: 0.3, glowR: 1.5, pad: 1.6 });
+      LED.draw(cdArt, n, { pitch: 10 * G.k, thick: 2, len: 5, color: "red", glow: 0.3, glowR: 1.5, pad: 1.6 });
     }
     var w = cdArt.width / G.dpr / G.k, h = cdArt.height / G.dpr / G.k, dpr = Math.min(window.devicePixelRatio || 1, 3) / G.dpr; w /= dpr; h /= dpr;
     var z = G.reduce ? 1 : 1 + 0.3 * Math.pow(Math.max(0, 1 - (G.clock - cdAt) / 300), 2);
     g.globalAlpha = COUNTDOWN_ALPHA * (G.m.score.boost > 0 ? 0.3 : 1);
-    g.drawImage(cdArt, T.CX - w * z / 2, 325 - h * z / 2, w * z, h * z); g.globalAlpha = 1;
+    g.drawImage(cdArt, T.CX - w * z / 2, 366 - h * z / 2, w * z, h * z); g.globalAlpha = 1;
   }
   function updateCountdown() {
     var n = countNow(); if (n === cdShown) return;
@@ -584,7 +602,7 @@
       mvpKey = key; mvpFirst = r[0] ? r[0].id : null; box.innerHTML = r.length ? "" : "<em>まだいません</em>";
       r.forEach(function (x, i) {
         var d = document.createElement("div"); d.className = "mr mr" + (i + 1);
-        d.appendChild(Faces.avatar(G.members[x.id], i ? "26px" : "32px"));
+        d.appendChild(Faces.avatar(G.members[x.id], i ? "22px" : "28px"));
         d.insertAdjacentHTML("beforeend", "<b></b>"); box.appendChild(d);
       });
       if (changed) { box.classList.remove("swap"); void box.offsetWidth; box.classList.add("swap"); Sound.play("mvpswap"); }
@@ -592,31 +610,57 @@
     r.forEach(function (x, i) { box.children[i].lastChild.textContent = x.n; });
   }
 
-  /* ---------- 上の帯：ネームコール ---------- */
-  var callKey = "";
-  function band(html, cls, m, slotColor) {
-    var el = $("callband"); el.className = "callband " + cls; el.innerHTML = "";
-    if (m) { var av = Faces.avatar(m, "var(--call-av)", null); av.style.boxShadow = "0 0 0 3px " + slotColor; av.classList.add("call-av"); el.appendChild(av); }
-    el.insertAdjacentHTML("beforeend", html);
-    el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
+  /* ---------- ネームコール：当たった選手のすぐ横に、背番号と名前が飛び出す ----------
+   * 置き場所は、ほかの顔・掛け声とぶつからない側に決めてある（SF・PF は顔の上、C は右上、PG・SG は顔の下）。
+   * x は寄せの基準、lo・hi は左右の限り、y は 1 行のときの高さ、up：2 行になるとき上へ伸ばす。
+   */
+  var NAME = { size: 20, line: 21, life: 1150, pop: 200 };       // size は台の単位（360×640 の画面で 15px 以上になる大きさ）
+  function nameSpot(slot) {
+    var p = T.posts[slot], R = T.POST_R, c = T.posts[4], left = p.x < T.CX;
+    if (slot === 4) return { x: p.x + R + 6, align: 0, lo: p.x + R + 6, hi: T.W - 6, y: p.y - 48, up: true };
+    if (slot >= 2) return { x: p.x + (left ? -38 : 38), align: 0.5, lo: left ? 9 : c.x + R + 4, hi: left ? c.x - R - 4 : T.W - 6, y: p.y - R - 13, up: true };   // C の名前に見えないよう、自分の顔のすぐ上・外側へ寄せる
+    return { x: p.x, align: 0.5, lo: left ? 36 : T.CX + 4, hi: left ? T.CX - 4 : T.RIGHT - 4, y: p.y + R + 20 };
   }
-  function showIdleCall() { $("callband").className = "callband idle"; $("callband").innerHTML = "<div class='call-hint'>ボールを選手に当てよう<br><small>" + (G.separate ? "左右をタップしてフリッパー" : "どこをタップしてもフリッパーが動きます") + "</small></div>"; }
-  function nameBlock(m, sub) {
-    var kana = G.kanaOf(m), long = /・/.test(m.name || "") ? " long" : "";
-    return "<div class='call-text'>" + (sub ? "<div class='call-role'>" + sub + "</div>" : "") + (kana && m.type === "player" ? "<div class='call-kana'>" + esc(kana) + "</div>" : "") + "<div class='call-name" + long + "'>" + G.nameHtml(m) + "</div></div>";
+  function textW(g, t) { font(g, NAME.size); return g.measureText(t).width; }
+  function callName(key, num, name, spot, col) {
+    var g = G.g, old = G.fx.names[key], id = num + name;
+    if (old && old.id === id) { old.t = Math.min(old.t, NAME.pop); old.life = NAME.life; return; }      // 続けて同じ人：出し直さず、延ばすだけ
+    var nw = num ? textW(g, num) + 7 : 0, max = spot.hi - spot.lo, lines = [name], cut = Math.max(name.lastIndexOf("・"), name.lastIndexOf(" "));
+    if (nw + textW(g, name) > max && cut > 0) lines = [name.slice(0, cut), name.slice(cut + 1)];   // 長い名前は 2 行に
+    var w = lines.reduce(function (a, t, i) { return Math.max(a, textW(g, t) + (i ? 0 : nw)); }, 0), z = Math.min(1, max / w);
+    var x = Math.max(spot.lo, Math.min(spot.hi - w * z, spot.x - w * z * spot.align)), n = lines.length - 1;
+    G.fx.names[key] = { id: id, num: num, nw: nw, lines: lines, x: x, y: spot.y - (spot.up ? n * NAME.line : 0), w: w, z: z, ox: x + w * z * spot.align, col: col, t: 0, life: NAME.life };
   }
-  function callPost(m, e) {
-    if (callKey !== m.id) { callKey = m.id; band(nameBlock(m) + "<div class='call-count' id='combo'></div>", "called", m, "#ED6D00"); }   // 同じ選手なら、書きかえるのは数だけ
-    combo(e.pass);
+  function drawNames(g) {
+    var names = G.fx.names;
+    Object.keys(names).forEach(function (key) {
+      var q = names[key], k = Math.min(1, q.t / NAME.pop), z = q.z * (G.reduce ? 1 : 1 + 0.22 * Math.sin(k * Math.PI) - 0.5 * Math.pow(1 - k, 3));
+      g.save(); g.globalAlpha = Math.min(1, q.t / 60 + 0.3, (q.life - q.t) / 220);
+      g.translate(q.ox, q.y); g.scale(z, z); font(g, NAME.size); g.textAlign = "left"; g.lineJoin = "round";
+      var x0 = (q.x - q.ox) / q.z;
+      [0, 1].forEach(function (fill) {                          // 先に全部のふち、あとから文字
+        q.lines.forEach(function (t, i) {
+          function put1(str, x, col) { if (fill) { g.fillStyle = col; g.fillText(str, x, i * NAME.line); } else { g.lineWidth = 7; g.strokeStyle = "rgba(8,8,9,.92)"; g.strokeText(str, x, i * NAME.line); } }
+          if (!i && q.num) put1(q.num, x0, q.col);
+          put1(t, x0 + (i ? 0 : q.nw), "#fff");
+        });
+      });
+      g.restore();
+    });
   }
-  function combo(n) {
-    var el = $("combo"); if (!el) return;
-    el.innerHTML = n >= 2 ? "<small>パス</small>" + n + "<i>×" + L.passMult(n).toFixed(1) + "</i>" : "";
+  function callPost(m, slot) {
+    var near = G.fx.names[{ 2: "p4", 4: "p2" }[slot]];                 // C と SF の名前は上下に並ぶので、前のほうを早めに消す
+    if (near) near.life = Math.min(near.life, near.t + 200);
+    callName("p" + slot, "#" + m.number, m.name, nameSpot(slot), "#FF9A3C");
   }
-  function callCrew(m) { callKey = m.id; band(nameBlock(m), "called", m, "#FF9A3C"); }
-  function callHc(n) {
-    var st = L.hcStep(n); callKey = "hc";
-    band("<div class='call-text'><div class='call-hc'>HC の作戦　" + (st.next ? "あと " + st.need + " 回で ×" + st.next.toFixed(1) : "×2.0 MAX") + "</div><div class='call-name one'>" + G.nameHtml(G.hcM) + "</div></div>", "called gold", G.hcM, GOLD.base);
+  function callCrew(m, e) { var ln = T.lanes[e.i]; callName("crew", "+" + e.pts.toLocaleString(), m.name, { x: ln.x, align: 0.5, lo: 40, hi: 332, y: ln.y + 44 }, "#FFC870"); }
+  function callHc() { callName("hc", "HC", G.hcM.name, { x: 10, align: 0, lo: 10, hi: T.RIGHT - 6, y: T.HC.y + T.HC.r + 17 }, "#FFD65A"); }
+  /** 最初の案内：台の上に薄く重ね、打ち出したら消す */
+  var guideOn = false;
+  function guide(on) {
+    var el = $("guide"); guideOn = !!on;
+    if (on) el.innerHTML = "ボールを選手に当てよう<small>" + (G.separate ? "左右をタップしてフリッパー" : "どこをタップしてもフリッパーが動きます") + "</small>";
+    el.classList.toggle("on", !!on);
   }
 
   /* ---------- ブーストゲージ・残り時間の札 ---------- */
@@ -627,7 +671,7 @@
     $("gauge-fill").style.transform = "scaleX(" + (on ? s.boost / L.P.BOOST_MS : s.gauge / L.P.GAUGE_MAX).toFixed(3) + ")";
     var t = on ? "ブースト中　得点" + boostText() : "ブーストゲージ"; if ($("gauge-label").textContent !== t) $("gauge-label").textContent = t;
     $("scr-game").classList.toggle("fever", on);
-    var h = "";
+    var h = s.pass >= 2 ? "<span class='pass'>パス <b>" + s.pass + "</b> ×" + L.passMult(s.pass).toFixed(1) + "</span>" : "";
     if (s.fast > 0) h += "<span>速攻 3球 <b>" + Math.ceil(s.fast / 1000) + "</b></span>";
     if (s.cheer > 0) h += "<span>声援 ×2 <b>" + Math.ceil(s.cheer / 1000) + "</b></span>";
     if (h !== chipKey) { chipKey = h; $("chips").innerHTML = h; }
@@ -746,12 +790,12 @@
   /* ---------- 上の表示 ---------- */
   var lastTimeShown = null, lastScore = null;
   G.updateHud = function (dt) {
-    var m = G.m, s = m.score, sec = Math.ceil(m.time / 1000), key = sec + "@" + window.devicePixelRatio;
+    var m = G.m, s = m.score, sec = Math.ceil(m.time / 1000), key = sec + "@" + window.devicePixelRatio + (window.innerHeight <= 700 ? "s" : "");
     if (s.score !== lastScore) { lastScore = s.score; $("score").textContent = s.score.toLocaleString(); $("hud-score").classList.toggle("wide", s.score >= 100000); }
     $("hud-half").textContent = m.half === 1 ? "前半" : "後半";
     if (key !== lastTimeShown) {                              // LED は数字が変わったときだけ描く
       lastTimeShown = key;
-      LED.draw($("time-led"), (sec < 10 ? " " : "") + sec, { pitch: 2.67, thick: 2, len: 4, color: sec <= L.COUNT_FROM ? "red" : "amber", off: true });
+      LED.draw($("time-led"), (sec < 10 ? " " : "") + sec, { pitch: window.innerHeight <= 700 ? 2.2 : 2.67, thick: 2, len: 4, color: sec <= L.COUNT_FROM ? "red" : "amber", off: true });
       $("hud-time").setAttribute("aria-label", "残り" + sec + "秒");
     }
     updateCountdown(); updateHcBadge(); updateGauge(); updateRace(dt);
@@ -769,16 +813,16 @@
   G.debug = {
     ball: function () { return G.m.active().filter(function (b) { return !b.held; })[0]; },
     put: function (x, y, vx, vy) { var b = G.debug.ball(); if (!b && G.m.lane) { G.m.launch(0.5); b = G.debug.ball(); } if (b) { b.x = b.px = x; b.y = b.py = y; b.vx = vx; b.vy = vy; b.launchedAt = -99999; b.shotAt = 0; b.track = null; b.out = false; b.touch = {}; } return b; },
-    dunk: function () { G.debug.put(T.CX, 330, 0, -600); },
-    three: function () { G.debug.put(34, 344, 0, -500); },
+    dunk: function () { G.debug.put(T.CX, T.RAMP.y + 18, 0, -620); },
+    three: function () { G.debug.put(34, T.THREE.gate + 10, 0, -500); },
     two: function () { G.debug.put(T.CX, T.GOAL.y + 14, 0, -40); },
     five: function () { G.m.score.five = [true, true, true, true, false]; G.debug.put(T.posts[4].x + 30, T.posts[4].y + 50, -200, -330); },
-    fast: function () { G.m.score.targets = [true, true, false, true, true]; G.debug.put(T.CX, 380, 0, 250); },
+    fast: function () { G.m.score.targets = [true, true, false, true, true]; G.debug.put(T.CX, T.targets[2].y - 24, 0, 250); },
     cheer: function () { G.m.score.lanes = [true, false, true]; G.debug.put(T.CX, 40, 0, 120); },
     hc: function () { G.m.hcAt = -9999; G.debug.put(T.HC.x + 50, T.HC.y - 12, -300, 0); },
     boost: function () { G.m.score.gauge = L.P.GAUGE_MAX - 1; G.debug.put(T.posts[2].x + 45, T.posts[2].y - 20, -300, 0); },
-    balto: function () { G.debug.put(20, 480, 0, 200); },
-    drop: function () { G.debug.put(T.CX, 590, 0, 300); },
+    balto: function () { G.debug.put(20, T.OUT.y - 28, 0, 200); },
+    drop: function () { G.debug.put(T.CX, T.DRAIN_Y - 32, 0, 300); },
     time: function (ms) { G.m.time = ms; },
     score: function (n) { G.m.score.score = n; }
   };
