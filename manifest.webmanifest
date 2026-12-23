@@ -1,0 +1,16 @@
+{
+  "name": "はじけ！オレンジバイキングス",
+  "short_name": "はじけ！OV",
+  "description": "愛媛オレンジバイキングスの選手に当てて遊ぶピンボールゲーム（モック）",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0B0C",
+  "theme_color": "#0B0B0C",
+  "lang": "ja",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

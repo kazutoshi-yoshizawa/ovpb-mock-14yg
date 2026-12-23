@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, maximum-scale=1">
+<meta name="theme-color" content="#0B0B0C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="はじけ！OV">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>はじけ！オレンジバイキングス</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- タイトル -->
+  <section class="screen" id="scr-title">
+    <div class="title-bg"></div>
+    <div class="title-inner">
+      <img class="title-logo" src="assets/logo.png" alt="愛媛オレンジバイキングス" draggable="false">
+      <h1 class="title-name"><span class="t-small">はじけ！</span><span class="t-big">オレンジ<br>バイキングス</span></h1>
+      <p class="title-sub">選手に当ててはじく、バスケのピンボール</p>
+      <p style="margin:6px 0 0;font-size:11px;color:#8a8a90;">検討用の試作版（非公式）</p>
+      <button class="btn btn-main btn-xl" data-act="title-play">プレイ</button>
+      <div class="title-row">
+        <button class="btn btn-sub sound-toggle" data-act="sound-toggle">🔊 サウンド ON</button>
+        <button class="btn btn-sub" data-act="go-home">メニュー</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ホーム -->
+  <section class="screen" id="scr-home">
+    <header class="bar">
+      <img class="bar-logo" src="assets/logo.png" alt="" draggable="false">
+      <div class="bar-title">ホーム</div>
+      <button class="icon-btn sound-toggle-icon" data-act="sound-toggle" aria-label="サウンド">🔊</button>
+    </header>
+    <div class="scroll home-body">
+      <button class="btn btn-main btn-xl home-play" data-act="play">プレイ</button>
+      <div class="home-grid">
+        <button class="btn btn-tile" data-act="go-cards"><span class="tile-ico">🃏</span>カード<small id="home-card-count"></small></button>
+        <button class="btn btn-tile" data-act="go-records"><span class="tile-ico">🏆</span>記録<small id="home-best"></small></button>
+        <button class="btn btn-tile" data-act="go-howto"><span class="tile-ico">❓</span>遊び方</button>
+        <button class="btn btn-tile" data-act="go-settings"><span class="tile-ico">⚙️</span>設定</button>
+      </div>
+      <div id="home-game"></div>
+    </div>
+  </section>
+
+  <!-- あそびかた -->
+  <section class="screen" id="scr-howto">
+    <header class="bar"><div class="bar-title center">遊び方</div></header>
+    <div class="scroll howto-body">
+      <div class="howto-step">
+        <div class="howto-pic pic-tap"><i class="fl l"></i><i class="fl r"></i><i class="ball-ico">🏀</i><i class="finger">☝️</i></div>
+        <div class="howto-text"><b>① タップで打ち返す</b>画面のどこをタップしても、左右のフリッパーが動きます。</div>
+      </div>
+      <div class="howto-step">
+        <div class="howto-pic pic-post"><span id="howto-post-face"></span></div>
+        <div class="howto-text"><b>② 選手に当てる</b>当たるたびに名前と背番号が表示されます。ちがう選手に続けて当てると得点アップ。いちばん多く当たった選手が MVP！</div>
+      </div>
+      <div class="howto-step">
+        <div class="howto-pic pic-goal"><i>⛹️</i></div>
+        <div class="howto-text"><b>③ シュートをねらう</b>ゴールに入れば2点、両端の道は3点、中央の坂を勢いよく上がればダンク！</div>
+      </div>
+      <div class="howto-step howto-hc">
+        <div class="howto-pic pic-hc"><span id="howto-hc-face"></span><i class="hc-tag">HC</i></div>
+        <div class="howto-text"><b>④ ヘッドコーチは特別</b>左の金色の的に3・6・9回当てると、その後の得点が ×1.2・×1.5・×2 に。</div>
+      </div>
+      <p class="howto-note">始まりは右下のランチャーから。長押しして離すと打ち出します。<br>落としても、すぐ打ち直せます。</p>
+      <p class="howto-note">試合は前半30秒＋後半30秒。ハーフタイムにはクイズがあります。</p>
+    </div>
+    <footer class="foot"><button class="btn btn-main btn-lg" data-act="howto-next">OK</button></footer>
+  </section>
+
+  <!-- ティップオフ -->
+  <section class="screen" id="scr-tipoff">
+    <header class="bar"><div class="bar-title center">本日の出場メンバー</div></header>
+    <div class="scroll tipoff-list" id="tipoff-list"></div>
+    <footer class="foot"><button class="btn btn-main btn-lg" id="btn-tipoff" data-act="tipoff-start">ティップオフ！</button></footer>
+  </section>
+
+  <!-- 試合 -->
+  <section class="screen" id="scr-game">
+    <div class="arena"></div>
+    <div class="hud">
+      <button class="icon-btn" id="btn-pause" data-act="pause" aria-label="一時停止">⏸</button>
+      <div class="hud-half" id="hud-half">前半</div>
+      <div class="hud-time" id="hud-time" role="img" aria-label="残り30秒"><canvas id="time-led"></canvas></div>
+      <div class="hc-badge" id="hc-badge">
+        <div class="hcb-top"><span id="hc-face"></span><b id="hc-mult">×1.0</b></div>
+        <div class="hcb-dots" id="hc-dots"></div>
+      </div>
+      <div class="hud-score" id="hud-score"><small><em class="score-new">NEW</em>SCORE</small><b id="score">0</b></div>
+    </div>
+    <div class="race none" id="race">
+      <div class="race-text"><span id="race-left"></span><span id="race-right"></span></div>
+      <div class="race-track">
+        <div class="race-bar"><i id="race-fill"></i><i id="race-over"></i></div>
+        <div class="race-pos race-best" id="race-best"><small>BEST</small></div>
+        <div class="race-pos race-pace" id="race-pace"><small>BESTペース</small></div>
+        <div class="race-pos race-tip" id="race-tip"></div>
+      </div>
+      <div class="race-cue" id="race-cue"></div>
+    </div>
+    <div class="callband" id="callband"></div>
+    <div class="board-area" id="board-area">
+      <div class="board-wrap" id="board-wrap">
+        <canvas id="board"></canvas>
+        <div class="chips" id="chips"></div>
+        <div class="fx-layer" id="fx-layer"></div>
+        <div class="launch-hint" id="launch-hint" hidden>押して、離すと<br>打ち出し <b>➡</b></div>
+      </div>
+    </div>
+    <div class="game-foot">
+      <div class="mvp-box"><span>MVP<br>争い</span><div class="mvp-race" id="mvp-race"></div></div>
+      <div class="gauge" id="gauge"><div class="gauge-fill" id="gauge-fill"></div><span class="gauge-label" id="gauge-label">ブーストゲージ</span></div>
+    </div>
+    <div class="debug-panel" id="debug-panel" hidden></div>
+  </section>
+
+  <!-- ハーフタイム -->
+  <section class="screen" id="scr-halftime">
+    <header class="bar"><div class="bar-title center">ハーフタイム</div></header>
+    <div class="scroll half-body" id="half-body"></div>
+  </section>
+
+  <!-- 結果 -->
+  <section class="screen" id="scr-result">
+    <div class="scroll result-body" id="result-body"></div>
+    <footer class="foot two">
+      <button class="btn btn-sub btn-lg" data-act="go-home">ホーム</button>
+      <button class="btn btn-main btn-lg" data-act="play">もう一度</button>
+    </footer>
+  </section>
+
+  <!-- カード -->
+  <section class="screen" id="scr-cards">
+    <header class="bar">
+      <button class="icon-btn" data-act="go-home" aria-label="戻る">‹</button>
+      <div class="bar-title">カード <span id="cards-count"></span></div>
+    </header>
+    <div class="scroll"><div class="card-grid" id="card-grid"></div></div>
+  </section>
+
+  <!-- きろく -->
+  <section class="screen" id="scr-records">
+    <header class="bar">
+      <button class="icon-btn" data-act="go-home" aria-label="戻る">‹</button>
+      <div class="bar-title">記録</div>
+    </header>
+    <div class="scroll records-body" id="records-body"></div>
+  </section>
+
+  <!-- 設定 -->
+  <section class="screen" id="scr-settings">
+    <header class="bar">
+      <button class="icon-btn" data-act="go-home" aria-label="戻る">‹</button>
+      <div class="bar-title">設定</div>
+    </header>
+    <div class="scroll settings-body">
+      <label class="setting"><span>サウンド（BGM・効果音）</span><input type="checkbox" id="set-sound"><i class="switch"></i></label>
+      <label class="setting"><span>バイブレーション</span><input type="checkbox" id="set-vibrate"><i class="switch"></i></label>
+      <label class="setting"><span>動きを減らす</span><input type="checkbox" id="set-reduce"><i class="switch"></i></label>
+      <label class="setting"><span>フリッパーを左右べつべつに動かす<small>画面の左半分で左、右半分で右</small></span><input type="checkbox" id="set-separate"><i class="switch"></i></label>
+      <button class="btn btn-sub btn-lg wide" data-act="go-howto">遊び方を見る</button>
+      <button class="btn btn-danger btn-lg wide" data-act="reset-ask">データを消去</button>
+      <p class="small-note">記録とカードは、この端末のブラウザに保存されます。</p>
+    </div>
+  </section>
+
+  <!-- クーポン（見本） -->
+  <section class="screen" id="scr-coupon">
+    <header class="bar">
+      <button class="icon-btn" data-act="back-result" aria-label="戻る">‹</button>
+      <div class="bar-title">来場クーポン</div>
+    </header>
+    <div class="scroll coupon-body" id="coupon-body"></div>
+  </section>
+
+  <!-- 重ねる画面 -->
+  <div class="modal" id="modal-pause" hidden>
+    <div class="modal-box">
+      <h2>一時停止</h2>
+      <button class="btn btn-main btn-lg wide" data-act="resume">つづける</button>
+      <button class="btn btn-sub btn-lg wide" data-act="restart">最初から</button>
+      <button class="btn btn-sub btn-lg wide" data-act="quit">ホームに戻る</button>
+    </div>
+  </div>
+  <div class="modal" id="modal-confirm" hidden>
+    <div class="modal-box">
+      <h2>データを消去しますか？</h2>
+      <p>記録とカードがすべて消去されます。この操作は取り消せません。</p>
+      <button class="btn btn-danger btn-lg wide" data-act="reset-do">消去する</button>
+      <button class="btn btn-sub btn-lg wide" data-act="modal-close">キャンセル</button>
+    </div>
+  </div>
+  <div class="modal" id="modal-card" hidden><div class="card-big-wrap" id="card-big"></div></div>
+
+  <!-- 入口（起動時に 1 回だけ。ここのタップで音を出せるようになる） -->
+  <div class="splash" id="splash">
+    <div class="splash-in">
+      <img class="splash-logo" src="assets/logo.png" alt="愛媛オレンジバイキングス" draggable="false">
+      <button class="splash-start">タップしてスタート</button>
+      <div class="splash-foot">
+        <span id="splash-note">音が出ます</span>
+        <button class="btn btn-sub sound-toggle" data-act="sound-toggle">🔊 サウンド ON</button>
+        <small>検討用の試作版（非公式）</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <div class="rotate-msg" id="rotate-msg"><div>📱<br>縦向きでお楽しみください</div></div>
+</div>
+
+<script src="data/members.js"></script>
+<script src="data/trivia.js"></script>
+<script src="js/fallback-members.js"></script>
+<script src="data/schedule.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/faces.js"></script>
+<script src="js/led.js"></script>
+<script src="js/table.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/match.js"></script>
+<script src="js/game.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
