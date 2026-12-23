@@ -130,7 +130,7 @@
     // 応援レーン
     for (i = 0; i < T.lanes.length; i++) {
       var ln = T.lanes[i];
-      if (Math.abs(b.x - ln.x) < 22 && crossedY(ln.y) && m.clock - (b.touch["l" + i] || -9999) > 600) {
+      if (Math.abs(b.x - ln.x) < T.LANE_HALF && crossedY(ln.y) && m.clock - (b.touch["l" + i] || -9999) > 600) {
         b.touch["l" + i] = m.clock;
         var e = L.passLane(s, i); emit(m, e); if (e.cheer) emit(m, { t: "cheer" }); after(m, e);
       }

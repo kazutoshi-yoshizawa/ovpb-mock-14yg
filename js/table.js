@@ -26,12 +26,13 @@
     }
   }
   var PI = Math.PI;
-  T.ARC_R = 120;
-  wall(T.LEFT, 126, T.LEFT, 740);
-  arc(126, 126, 120, PI, PI * 1.5, 14);
-  wall(126, T.TOP, 276, T.TOP, { e: 0.35, kind: "arc" });
-  arc(276, 126, 120, PI * 1.5, PI * 2, 14);
-  wall(396, 126, 396, 740);
+  T.ARC_R = 96;                                                             // 上の角の丸み（小さいほど、応援レーンの写真を大きく置ける）
+  T.ARC_Y = T.TOP + T.ARC_R; T.ARC_XL = T.LEFT + T.ARC_R; T.ARC_XR = 396 - T.ARC_R;
+  wall(T.LEFT, T.ARC_Y, T.LEFT, 740);
+  arc(T.ARC_XL, T.ARC_Y, T.ARC_R, PI, PI * 1.5, 14);
+  wall(T.ARC_XL, T.TOP, T.ARC_XR, T.TOP, { e: 0.35, kind: "arc" });
+  arc(T.ARC_XR, T.ARC_Y, T.ARC_R, PI * 1.5, PI * 2, 14);
+  wall(396, T.ARC_Y, 396, 740);
   wall(T.RIGHT, 140, T.RIGHT, 740, { kind: "divider" });
   wall(T.RIGHT, 140, 396, 108, { oneway: true, kind: "gate", e: 0.4 });    // 打ち出したボールは通り、戻ってきたボールは通さない
   T.LANE = { x: 381, y: 660, floor: 674 };
@@ -40,9 +41,12 @@
   /* 3P レーン（左右の外側の通り道。壁は無く、床の印だけ） */
   T.THREE = { w: 54, y0: 262, y1: 428, gate: 412 };
 
-  /* 応援レーン（上の 3 本）のしきり */
-  T.lanes = [{ x: 136, y: 66 }, { x: 186, y: 66 }, { x: 236, y: 66 }];
-  [111, 161, 211, 261].forEach(function (x) { wall(x, 48, x, 84, { r: 4, kind: "lane" }); });
+  /* 応援レーン（上の 3 本・幅 80）。x・y は通ったと数える所、px・py は床の写真の中心（ボールはぶつからない）。
+   * 内側のしきりは、口を外へ開いた「く」の字：まん中のレーンに少し入りやすくして、CHEER TIME とシュートの出やすさを保つ */
+  T.LANE_W = 80; T.LANE_HALF = 28; T.CREW_R = 29;
+  T.lanes = [{ x: 106, y: 62, px: 102, py: 39.5 }, { x: 186, y: 62, px: 186, py: 39.5 }, { x: 266, y: 62, px: 270, py: 39.5 }];
+  [66, 146, 226, 306].forEach(function (x) { wall(x, 48, x, 86, { r: 4, kind: "lane" }); });
+  wall(138, 40, 146, 48, { r: 4, kind: "lane" }); wall(234, 40, 226, 48, { r: 4, kind: "lane" });
 
   /* ゴール：リングの両端（board はバックボードの絵、net は網の長さ。上の応援レーンのまん中から落ちてきたボールも入る） */
   T.GOAL = { x: 186, y: 152, r: 13, rim: 35, net: 36, board: { w: 116, h: 46, y: 94 } };
@@ -57,7 +61,7 @@
   wall(372 - T.GUIDE.x, T.GUIDE.y, 278, 613, { r: 4, e: 0.45, kind: "guide" });
 
   /* ---------- 丸いもの ---------- */
-  T.POST_R = 34; T.POST_KICK = 260;
+  T.POST_R = 34; T.POST_KICK = 240;
   T.posts = [                 // PG・SG・SF・PF・C の順（logic.js の POSITIONS）
     { pos: "PG", x: 264, y: 400 }, { pos: "SG", x: 108, y: 400 },
     { pos: "SF", x: 270, y: 308 }, { pos: "PF", x: 102, y: 308 },

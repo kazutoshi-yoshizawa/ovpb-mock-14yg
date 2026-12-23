@@ -93,13 +93,20 @@
     });
     if (!G.court.length) return;
     art.post = G.court.map(function (m, i) { return [postSprite(m, L.POSITIONS[i], false), postSprite(m, L.POSITIONS[i], true)]; });
-    art.crew = G.crew.map(function (m) {
+    art.crew = G.crew.map(function (m) {                      // 応援レーンの写真（名前は、はずんでも読めるように別に描く）
+      var R = T.CREW_R, c = R + 3;
       return [0, 1].map(function (on) {
-        return offscreen(48, 56, function (g) {
-          g.globalAlpha = on ? 1 : 0.8; Faces.draw(g, m, 24, 20, 16); g.globalAlpha = 1;
-          g.lineWidth = 3; g.strokeStyle = on ? "#FF9A3C" : "#6E6E76"; g.beginPath(); g.arc(24, 20, 16.5, 0, 7); g.stroke();
-          font(g, 12); font(g, Math.min(12, 12 * 39 / g.measureText(m.name).width)); g.lineWidth = 2.6; g.strokeStyle = "#0B0B0C"; g.strokeText(m.name, 24, 42.5);
-          g.fillStyle = on ? "#FFB066" : "#E4E4E8"; g.fillText(m.name, 24, 42.5);
+        return offscreen(c * 2, c * 2, function (g) {
+          Faces.draw(g, m, c, c, R); if (!on) { g.fillStyle = "rgba(11,11,12,.06)"; g.beginPath(); g.arc(c, c, R, 0, 7); g.fill(); }
+          g.lineWidth = on ? 4 : 3; g.strokeStyle = on ? "#FF8A1F" : "#8E8E96"; g.beginPath(); g.arc(c, c, R - 0.5, 0, 7); g.stroke();
+        });
+      });
+    });
+    art.crewName = G.crew.map(function (m) {
+      return [0, 1].map(function (on) {
+        return offscreen(76, 20, function (g) {
+          font(g, 16); font(g, Math.min(16, 16 * 68 / g.measureText(m.name).width)); g.lineJoin = "round"; g.lineWidth = 4; g.strokeStyle = "#0B0B0C"; g.strokeText(m.name, 38, 10.5);
+          g.fillStyle = on ? "#FFB066" : "#F1F1F3"; g.fillText(m.name, 38, 10.5);
         });
       });
     });
@@ -118,8 +125,8 @@
 
   /* ---------- 台（動かない所） ---------- */
   function field(g) {               // 台の内側の形
-    g.beginPath(); g.moveTo(T.LEFT, T.H); g.lineTo(T.LEFT, 126); g.arc(126, 126, T.ARC_R, Math.PI, Math.PI * 1.5);
-    g.lineTo(276, T.TOP); g.arc(276, 126, T.ARC_R, Math.PI * 1.5, Math.PI * 2); g.lineTo(396, T.H); g.closePath();
+    g.beginPath(); g.moveTo(T.LEFT, T.H); g.lineTo(T.LEFT, T.ARC_Y); g.arc(T.ARC_XL, T.ARC_Y, T.ARC_R, Math.PI, Math.PI * 1.5);
+    g.lineTo(T.ARC_XR, T.TOP); g.arc(T.ARC_XR, T.ARC_Y, T.ARC_R, Math.PI * 1.5, Math.PI * 2); g.lineTo(396, T.H); g.closePath();
   }
   function chevrons(g, x, y0, y1, n, w, h, a0, a1) {
     for (var i = 0; i < n; i++) {
@@ -351,7 +358,7 @@
         Sound.play("target", s.targets.filter(Boolean).length); break;
       case "fast": bigText("FAST BREAK!", "t3", { sub: "速攻！ ボールが 3 個に", pr: 4, ms: 1500 }); Sound.play("fastbreak"); vibrate([30, 40, 30]); rain(50); break;
       case "lane":
-        fx.lane[e.i] = 420; p = T.lanes[e.i]; ring(p.x, p.y - 4, 16, 26, "255,154,60", 460);
+        fx.lane[e.i] = POST_MS; p = T.lanes[e.i]; ring(p.px, p.py, T.CREW_R, 26, "255,154,60", 480, 6); sparks(p.x, 92, 8, 0.6);   // 火花は顔にかからないよう、写真の下で
         Sound.play("lane", s.lanes.filter(Boolean).length); callCrew(G.members[e.id], e); break;
       case "cheer": bigText("CHEER TIME!", "t2", { sub: "10 秒間、選手ポストの得点 2 倍", pr: 4, ms: 1500 }); Sound.play("great", 1.6); rain(50); break;
       case "hc":
@@ -471,9 +478,10 @@
     drawCountdown(g);
     // 応援レーン
     T.lanes.forEach(function (ln, i) {
-      var on = s.lanes[i] || s.cheer > 0, b = fx.lane[i] / 420;
-      if (on) { g.fillStyle = "rgba(237,109,0,.35)"; g.fillRect(ln.x - 21, 44, 42, 42); }
-      put(g, art.crew[i][on ? 1 : 0], ln.x, ln.y + 3 - (G.reduce ? 0 : Math.sin(b * Math.PI) * 6), 1 + b * 0.12);
+      var on = s.lanes[i] || s.cheer > 0, k = on || fx.lane[i] > 0 ? 1 : 0, w = T.LANE_W / 2 - 4;
+      if (k) { g.fillStyle = "rgba(237,109,0,.35)"; g.fillRect(ln.x - w, 48, w * 2, 40); }
+      put(g, art.crew[i][k], ln.px, ln.py, 1 + (postScale(fx.lane[i]) - 1) * 0.7);
+      put(g, art.crewName[i][k], ln.x, ln.py + T.CREW_R + 11);
     });
     // V・I・K・E・S の的
     T.targets.forEach(function (t, i) {
@@ -653,7 +661,7 @@
     if (near) near.life = Math.min(near.life, near.t + 200);
     callName("p" + slot, "#" + m.number, m.name, nameSpot(slot), "#FF9A3C");
   }
-  function callCrew(m, e) { var ln = T.lanes[e.i]; callName("crew", "+" + e.pts.toLocaleString(), m.name, { x: ln.x, align: 0.5, lo: 40, hi: 332, y: ln.y + 44 }, "#FFC870"); }
+  function callCrew(m, e) { var ln = T.lanes[e.i]; callName("crew", "+" + e.pts.toLocaleString(), m.name, { x: ln.x, align: 0.5, lo: 12, hi: T.RIGHT - 6, y: ln.py + T.CREW_R + 32 }, "#FFC870"); }
   function callHc() { callName("hc", "HC", G.hcM.name, { x: 10, align: 0, lo: 10, hi: T.RIGHT - 6, y: T.HC.y + T.HC.r + 17 }, "#FFD65A"); }
   /** 最初の案内：台の上に薄く重ね、打ち出したら消す */
   var guideOn = false;
