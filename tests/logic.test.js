@@ -101,4 +101,9 @@ t("称号：条件を満たしたものだけもらえる・全部の id が一�
   Object.keys(st).forEach(function (k) { full[k] = 1e9; }); L.gameMembers(MEMBERS).forEach(function (m) { cards[m.id] = { met: true, exp: 9999 }; mvp[m.id] = 3; });
   var all = L.evalTitles({ stats: full, cards: cards, mvp: mvp }, MEMBERS); ok(few.length <= 2, few.join()); eq(all.slice().sort(), ids.slice().sort());
 });
+t("LED：カンマは下の点としっぽ、ハイフンは中央の横棒だけ。どの文字も高さは同じ", function () {
+  function on(ch) { return L.ledGlyph(ch, 1, 3).dots.filter(function (d) { return d.on; }).map(function (d) { return [d.r, d.c]; }); }
+  eq(on(","), [[7, 1], [8, 0]]); eq(on("-"), [[4, 1], [4, 2], [4, 3]]);
+  eq(["0", ",", "-", " "].map(function (ch) { return L.ledGlyph(ch, 2, 4).h; }), [14, 14, 14, 14]);
+});
 H.done();

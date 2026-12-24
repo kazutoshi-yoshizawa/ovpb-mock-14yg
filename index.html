@@ -91,26 +91,22 @@
   <!-- 試合 -->
   <section class="screen" id="scr-game">
     <div class="arena"></div>
-    <div class="hud">
-      <button class="icon-btn" id="btn-pause" data-act="pause" aria-label="一時停止">⏸</button>
-      <div class="hud-half" id="hud-half">前半</div>
-      <div class="hud-time" id="hud-time" role="img" aria-label="残り24秒"><canvas id="time-led"></canvas></div>
-      <div class="hc-badge" id="hc-badge">
-        <div class="hcb-top"><span id="hc-face"></span><b id="hc-mult">×1.0</b></div>
-        <div class="hcb-dots" id="hc-dots"></div>
+    <!-- 上段：電光スコアボード（左＝残り時間、中央＝スコア、右＝自己ベスト） -->
+    <div class="sb-wrap"><div class="sb" id="sb">
+      <button class="sb-pause" data-act="pause" aria-label="一時停止"><i></i></button>
+      <div class="sb-side sb-time">
+        <div class="hud-half" id="hud-half">前半</div>
+        <div class="hud-time" id="hud-time" role="img" aria-label="残り24秒"><canvas id="time-led"></canvas></div>
       </div>
-      <div class="hud-score" id="hud-score"><small><em class="score-new">NEW</em>SCORE</small><b id="score">0</b></div>
-    </div>
-    <div class="race none" id="race">
-      <div class="race-text"><span id="race-left"></span><span id="race-right"></span></div>
-      <div class="race-track">
-        <div class="race-bar"><i id="race-fill"></i><i id="race-over"></i></div>
-        <div class="race-pos race-best" id="race-best"><small>BEST</small></div>
-        <div class="race-pos race-pace" id="race-pace"><small>BESTペース</small></div>
-        <div class="race-pos race-tip" id="race-tip"></div>
+      <div class="sb-main">
+        <small>SCORE</small>
+        <div class="sb-led" id="score-box" role="img" aria-label="スコア 0"><canvas id="score-led"></canvas></div>
       </div>
-      <div class="race-cue" id="race-cue"></div>
-    </div>
+      <div class="sb-side sb-best">
+        <small class="sb-tag"><span>BEST</span><span class="rec">NEW RECORD</span></small>
+        <div class="sb-led" id="best-box" role="img" aria-label="自己ベスト なし"><canvas id="best-led"></canvas></div>
+      </div>
+    </div></div>
     <div class="board-area" id="board-area">
       <div class="board-wrap" id="board-wrap">
         <canvas id="board"></canvas>

@@ -360,14 +360,6 @@
       pace: pace, diff: Math.round((score - pace) / 10) * 10, ratio: score / best
     };
   };
-  /** ゲージの位置（0〜1）。更新したあとは自己ベストの印が 0.62 に下がり、超えたぶんがその先へ伸びる（右端には着かない） */
-  L.RACE_BEST_POS = 0.62;
-  L.raceBar = function (cmp, best) {
-    if (cmp.mode === "none") return { fill: 0, best: 1, pace: 0 };
-    if (cmp.mode === "chase") return { fill: cmp.ratio, best: 1, pace: cmp.pace / best };
-    var b = L.RACE_BEST_POS, k = Math.max(1000, best * 0.15);
-    return { fill: b + (1 - b) * cmp.over / (cmp.over + k), best: b, pace: cmp.pace / best * b };
-  };
   /**
    * 近づいた合図。1 試合に各 1 回：half（50%）／near（80%）／close（95%）／record（更新）、そのあと L.PLUS_STEP 点ごとに plus。
    * 一度に何段か進んだときは、いちばん上の合図だけを出す。state は { stage, plus }（最初は { stage: 0, plus: 0 }）を書きかえる。
@@ -397,10 +389,10 @@
   /* ---------- LED の数字（7 セグメントを丸い粒で） ----------
    * a＝上、b＝右上、c＝右下、d＝下、e＝左下、f＝左上、g＝まん中
    */
-  L.LED_SEGMENTS = { "0": "abcdef", "1": "bc", "2": "abdeg", "3": "abcdg", "4": "bcfg", "5": "acdfg", "6": "acdefg", "7": "abc", "8": "abcdefg", "9": "abcdfg", " ": "" };
+  L.LED_SEGMENTS = { "0": "abcdef", "1": "bc", "2": "abdeg", "3": "abcdg", "4": "bcfg", "5": "acdfg", "6": "acdefg", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "" };
   /**
    * 1 文字ぶんの粒。thick：セグメントの太さ（粒の列の数）、len：セグメントの長さ（粒の数）。
-   * 返り値 { w, h, dots: [{ r, c, on }] }（横 len+2×thick、縦 2×len+3×thick。消えている粒も入る）。":" は粒の点 2 つ
+   * 返り値 { w, h, dots: [{ r, c, on }] }（横 len+2×thick、縦 2×len+3×thick。消えている粒も入る）。":" は粒の点 2 つ、"," は下の点としっぽ
    */
   L.ledGlyph = function (ch, thick, len) {
     var t = thick, h = 2 * len + 3 * t, dots = [];
@@ -411,6 +403,10 @@
       var y = t + Math.floor((len - t) / 2);
       block(y, 0, t, t, true); block(h - y - t, 0, t, t, true);
       return { w: t, h: h, dots: dots };
+    }
+    if (ch === ",") {
+      block(h - t - 1, 1, t, t, true); block(h - 1, 0, 1, t, true);   // しっぽを左へずらし、小数点と見分けられるように
+      return { w: t + 1, h: h, dots: dots };
     }
     var seg = L.LED_SEGMENTS[ch] || "", right = t + len, mid = t + len, low = mid + t;
     function on(s) { return seg.indexOf(s) >= 0; }

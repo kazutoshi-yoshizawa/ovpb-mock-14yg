@@ -34,11 +34,6 @@
     g.clearRect(0, 0, W, H);
     parts = parts.filter(function (p) {
       p.t += dt;
-      if (p.kind === "fly") {                        // 目的地へ飛んでいく粒（はじめゆっくり、だんだん速く）
-        var k = Math.max(0, Math.min(1, p.t / p.life)), e = k * k;
-        p.x = p.x0 + (p.x1 - p.x0) * e + Math.sin(k * Math.PI) * p.bend; p.y = p.y0 + (p.y1 - p.y0) * e;
-        return p.t < p.life;
-      }
       if (p.t < 0) return true;                      // まだ出番ではない（遅れて出る粒）
       if (p.kind === "spark") { p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.00035 * dt; }
       else { p.vy = Math.min(p.vy + 0.00045 * dt, 0.32); p.vx += Math.sin((p.t + p.ph) / 260) * 0.0016 * dt; }
@@ -48,10 +43,10 @@
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i];
       if (p.t < 0) continue;
-      var a = p.kind === "fly" ? 1 : Math.min(1, (p.life - p.t) / 500);
+      var a = Math.min(1, (p.life - p.t) / 500);
       g.globalAlpha = a;
       g.fillStyle = p.color;
-      if (p.kind === "spark" || p.kind === "fly") {
+      if (p.kind === "spark") {
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.beginPath(); g.arc(p.x, p.y, p.w, 0, Math.PI * 2); g.fill();
       } else {
@@ -104,16 +99,6 @@
         var a = (i / n) * Math.PI * 2, sp = 0.16 + Math.random() * 0.05;
         parts.push({ kind: "spark", x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: 0, vr: 0, ph: 0,
           w: 2.2 + Math.random() * 1.2, h: 0, color: colors ? colors[Math.floor(i / n * colors.length)] : i % 4 === 0 ? "#ED6D00" : col, t: -(delay || 0), life: 1100 + Math.random() * 300 });
-      }
-      start();
-    },
-    /** from から to へ飛ぶ粒（この Canvas の座標） */
-    fly: function (from, to, n, colors, delay) {
-      setup(); n = room(n);
-      for (var i = 0; i < n; i++) {
-        var x = from.x + (Math.random() - 0.5) * 26, y = from.y + (Math.random() - 0.5) * 26;
-        parts.push({ kind: "fly", x: x, y: y, x0: x, y0: y, x1: to.x, y1: to.y, bend: (Math.random() - 0.5) * 90, rot: 0, vr: 0, vx: 0, vy: 0, ph: 0,
-          w: 2 + Math.random() * 1.8, h: 0, color: colors[i % colors.length], t: -(delay || 0) - i * 30, life: 520 });
       }
       start();
     },

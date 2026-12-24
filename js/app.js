@@ -199,7 +199,7 @@
     var best = G.best.score, tl = G.best.timeline, now = G.score();
     if (!best) return "<div class='half-vs'>最初の記録を作ろう</div>";
     if (L.validTimeline(tl, best)) {
-      var ref = tl[29], d = now - ref;
+      var ref = tl[L.TIMELINE_LEN / 2 - 1], d = now - ref;
       var word = now > best ? "もう自己ベストを更新中！" : d > 0 ? "このまま自己ベスト更新へ！" : d < 0 ? "後半で逆転しよう" : "まったくの互角！";
       return "<div class='half-vs " + (d > 0 ? "lead" : "") + "'><div class='hv-row'><span>前半 <b>" + num(now) + "</b>点</span><em>" + signed(d) + "</em></div>" +
         "<div class='hv-ref'>自己ベストのときの前半 " + num(ref) + "点</div><div class='hv-word'>" + word + "</div></div>";

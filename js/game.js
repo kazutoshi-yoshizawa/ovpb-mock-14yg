@@ -1,5 +1,5 @@
 /* 試合の画面：台の描画（Canvas）・フリッパーの操作・演出。進行と得点は match.js（画面に頼らない）が受け持ち、
- * ここは「起きたこと」の一覧を受け取って、見せる・鳴らすだけ。自己ベストのゲージ・大きな文字などはパズルから写したもの。 */
+ * ここは「起きたこと」の一覧を受け取って、見せる・鳴らすだけ。大きな文字などはパズルから写したもの。 */
 (function () {
   "use strict";
   var L = window.Logic, T = window.Table, P = window.Physics, BF = window.BallFX;
@@ -13,7 +13,7 @@
     fx: null, clock: 0, timers: [], running: false, raf: 0, lastFrame: 0, paused: false, active: false,
     reduce: false, separate: false, onHalfEnd: null, best: { score: 0, timeline: null }, played: [], bonus: 0
   };
-  function newFx() { return { particles: [], texts: [], rings: [], shocks: [], post: [0, 0, 0, 0, 0], hc: 0, lane: [0, 0, 0], target: [0, 0, 0, 0, 0], balto: [0, 0], net: 0, netBig: false, trail: [], names: {}, zoom: 0, bubble: null }; }
+  function newFx() { return { particles: [], texts: [], rings: [], shocks: [], post: [0, 0, 0, 0, 0], hc: 0, lane: [0, 0, 0], target: [0, 0, 0, 0, 0], balto: [0, 0], net: 0, netBig: false, trail: [], names: {}, zoom: 0, bubble: null, note: null, hcMult: 0 }; }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
   G.esc = esc;
@@ -45,7 +45,7 @@
     G.canvas.width = Math.round(G.W * dpr); G.canvas.height = Math.round(G.H * dpr);
     G.canvas.style.width = G.W + "px"; G.canvas.style.height = G.H + "px";
     var wrap = $("board-wrap"); wrap.style.width = G.W + "px"; wrap.style.height = G.H + "px";
-    buildSprites();
+    buildSprites(); layoutBoard();
   };
 
   /* ---------- 絵の部品（1 回だけ描いて使い回す） ---------- */
@@ -222,9 +222,9 @@
     G.played = o.court.slice(); G.members = {}; o.court.concat(o.crew).forEach(function (m) { G.members[m.id] = m; });
     G.m = Match.create({ lineup: G.court.map(id), crew: G.crew.map(id), seed: o.seed });
     G.st = { cue: { stage: 0, plus: 0 }, cueHold: 0, buzzer: false }; G.bonus = 0;
-    G.best = { score: o.best || 0, timeline: o.bestTimeline || null };
-    G.fx = newFx(); G.timers = []; G.paused = false; bt = null; mvpKey = ""; hcShown = null;
-    G.resize(); resetRace(); resetHc(); G.updateHud();
+    G.best = { score: o.best || 0, timeline: o.bestTimeline || null };   // timeline はハーフタイムの比較（app.js）で使う
+    G.fx = newFx(); G.timers = []; G.paused = false; bt = null; mvpKey = "";
+    resetScore(); G.resize(); resetHc(); G.updateHud();
   };
   function id(m) { return m.id; }
   G.applySubs = function (subs) {
@@ -317,9 +317,9 @@
     m.update(dt).forEach(onEvent);
     hint(!!(G.active && m.lane && !m.lane.auto && !m.lane.charging));
     if (guideOn && !m.frozen) guide(false);                 // 打ち出した
-    if (G.active) { checkBestCue(); checkHc(); G.updateHud(dt); }
+    if (G.active) { checkBestCue(); checkHc(); G.updateHud(dt); } else updateScore(dt);
     [fx.post, fx.lane, fx.target, fx.balto].forEach(function (a) { decay(a, dt); });
-    fx.hc = Math.max(0, fx.hc - dt); fx.net = Math.max(0, fx.net - dt); fx.zoom = Math.max(0, fx.zoom - dt);
+    fx.hc = Math.max(0, fx.hc - dt); fx.net = Math.max(0, fx.net - dt); fx.zoom = Math.max(0, fx.zoom - dt); fx.hcMult = Math.max(0, fx.hcMult - dt);
     Object.keys(fx.names).forEach(function (k) { var q = fx.names[k]; q.t += dt; if (q.t >= q.life) delete fx.names[k]; });
     fx.particles = fx.particles.filter(function (p) {
       p.t += dt; if (p.spark) { p.vx *= 0.97; p.vy = p.vy * 0.97 + 0.00025 * dt; } else p.vy += 0.0007 * dt;
@@ -327,6 +327,7 @@
     });
     ["texts", "rings", "shocks"].forEach(function (k) { fx[k] = fx[k].filter(function (t) { t.t += dt; return t.t < t.life; }); });
     if (fx.bubble && (fx.bubble.t += dt) >= fx.bubble.life) fx.bubble = null;
+    if (fx.note && (fx.note.t += dt) >= fx.note.life) fx.note = null;
     BF.reduce = G.reduce; BF.update(dt, m.world.balls, m.streak.stage);
     // ボールの軌跡（速いときとブースト中。連続の光の尾・炎・虹が付いているときは出さない）
     if (!G.reduce && m.streak.stage < 2) m.active().forEach(function (b) {
@@ -365,10 +366,9 @@
         Sound.play("lane", s.lanes.filter(Boolean).length); callCrew(G.members[e.id], e); break;
       case "cheer": bigText("CHEER TIME!", "t2", { sub: "10 秒間、選手ポストの得点 2 倍", pr: 4, ms: 1500 }); Sound.play("great", 1.6); rain(50); break;
       case "hc":
-        fx.hc = 320; ring(T.HC.x, T.HC.y, T.HC.r, 34, "242,185,44", 460); goldSparks(T.HC, 14, 1.3); floatText("+" + e.pts.toLocaleString(), T.HC.x + 40, T.HC.y - 22, 19, "#FFD65A");
-        Sound.play("hcpick"); vibrate(15); bumpHc();
-        if (!G.reduce && window.FX) FX.fly(toScreen(T.HC), FX.centerOf($("hc-badge")), 5, GOLD.parts);
-        callHc(); if (e.up) hcPending = e.up;
+        fx.hc = 320; ring(T.HC.x, T.HC.y, T.HC.r, 34, "242,185,44", 460); goldSparks(T.HC, 14, 1.3); floatText("+" + e.pts.toLocaleString(), T.HC.x + 40, T.HC.y - 46, 19, "#FFD65A");
+        Sound.play("hcpick"); vibrate(15); callHc();
+        if (e.up) { hcPending = e.up; fx.hcMult = HC_MULT_MS; }
         break;
       case "boost": bigText("ブースト！", "fever", { sub: "得点" + boostText() + "・時計ストップ", pr: 4, ms: 1500 }); Sound.play("fever"); vibrate([20, 30, 20, 30, 40]); rain(60); confetti(T.CX, 300, 50, 1.6); break;
       case "end": if (e.what === "fast") Sound.play("squeak"); break;
@@ -402,6 +402,17 @@
     var y = e.y < 330 ? e.y + 46 : e.y - 44;
     G.fx.bubble = { text: e.call, stage: e.stage, x: Math.max(74, Math.min(T.RIGHT - 74, e.x)), y: Math.max(110, Math.min(590, y)), t: 0, life: 1000 };
   }
+  /** 床に描くお知らせ（掛け声より小さく、選手とボールの下に描くので何も隠さない）。上の段＝大きめの text、下の段＝sub */
+  var NOTE_Y = 460, NOTE_COL = { strong: ["#fff", "#FF9A3C"], hc: ["#FFD65A", GOLD.base], record: ["#FFE9D2", "#ED6D00"] };   // [文字, ふち]
+  function note(text, sub, kind, ms) { G.fx.note = { text: text, sub: sub, kind: kind, t: 0, life: ms }; }
+  function drawNote(g) {
+    var n = G.fx.note; if (!n) return;
+    var col = NOTE_COL[n.kind], w;
+    g.save(); g.globalAlpha = Math.max(0, Math.min(1, n.t / 160, (n.life - n.t) / 300)); g.translate(T.CX, NOTE_Y);
+    font(g, 17); w = g.measureText(n.sub).width; font(g, 23); w = Math.max(w, g.measureText(n.text).width) + 30;
+    roundRect(g, -w / 2, -26, w, 50, 12); g.fillStyle = "rgba(8,8,9,.88)"; g.fill(); g.lineWidth = 2; g.strokeStyle = col[1]; g.stroke();
+    g.fillStyle = col[0]; g.fillText(n.text, 0, -10); font(g, 17); g.fillStyle = "#fff"; g.fillText(n.sub, 0, 13); g.restore();
+  }
   var STREAK_COL = [null, null, "#FF9A3C", "#FF5A24", "#fff"];
   function drawBubble(g) {
     var b = G.fx.bubble; if (!b) return;
@@ -426,7 +437,7 @@
   }
   function timeUp(e) {
     Sound.play(e.half === 1 ? "whistle" : "buzzer");   // 押している指はそのまま（フリッパーは最後まで動く）
-    if (e.balls) raceCue("時間切れ！ ラストプレー あと 3 秒", "strong", 2400);
+    if (e.balls) note("時間切れ！", "ラストプレー あと 3 秒", "strong", 1700);
   }
   function halfEnd(e) {
     G.updateHud();
@@ -436,7 +447,6 @@
   }
 
   /* ---------- 演出の部品 ---------- */
-  function toScreen(p) { var c = FX.centerOf(G.canvas); return { x: c.x + (p.x - T.W / 2) * G.k, y: c.y + (p.y - T.H / 2) * G.k }; }
   function rain(n) { if (window.FX && !G.reduce) FX.rain(n, { spread: 500, life: 2200, fill: 0.35 }); }
   function room(n) { return Math.max(0, Math.min(G.reduce ? Math.ceil(n / 5) : n, L.FX_PARTICLE_BUDGET - G.fx.particles.length)); }
   function ring(x, y, r, grow, color, life, w) { if (G.reduce) { grow *= 0.4; w = Math.min(w || 5, 5); } G.fx.rings.push({ x: x, y: y, r: r, grow: grow, color: color, t: 0, life: life, w: w || 5 }); }
@@ -506,7 +516,7 @@
     var zm = zoomNow(); G.zoomNow = zm;
     g.setTransform(z * zm, 0, 0, z * zm, T.GOAL.x * (1 - zm) * z, T.GOAL.y * (1 - zm) * z);
     g.drawImage(art.floor, 0, 0, T.W, T.H);
-    drawCountdown(g);
+    drawCountdown(g); drawNote(g); drawHcMult(g, s.hc);
     // 応援レーン
     T.lanes.forEach(function (ln, i) {
       var on = s.lanes[i] || s.cheer > 0, k = on || fx.lane[i] > 0 ? 1 : 0, w = T.LANE_W / 2 - 4;
@@ -586,6 +596,19 @@
     g.stroke();
     g.strokeStyle = "#0B0B0C"; g.lineWidth = 8.5; g.beginPath(); g.ellipse(x, y, R, 7.5, 0, 0, 7); g.stroke();
     g.strokeStyle = "#FF7A14"; g.lineWidth = 5.5; g.beginPath(); g.ellipse(x, y, R, 7.5, 0, 0, 7); g.stroke();
+  }
+  /** HC の的のそばに、いまの倍率「×1.5」（×1.0 のうちは出さない）と、次の段階までの点。床に描くので、顔とボールは隠れない */
+  var HC_MULT_MS = 700, HC_DOTS = [0.1, 0.46, 0.82];             // 点の角度：顔の右下に沿わせる
+  function drawHcMult(g, n) {
+    var st = L.hcStep(n), k = G.fx.hcMult / HC_MULT_MS, i;
+    if (st.level) {
+      g.save(); g.translate(T.HC.x + 49, T.HC.y - 15); if (!G.reduce) { i = 1 + 0.35 * Math.sin(k * Math.PI); g.scale(i, i); }
+      pill(g, "×" + st.mult.toFixed(1), 0, 0, 15, "#17130A", "#FFD65A", GOLD.base); g.restore();
+    }
+    for (i = 0; i < st.span; i++) {
+      g.beginPath(); g.arc(T.HC.x + Math.cos(HC_DOTS[i]) * (T.HC.r + 8), T.HC.y + Math.sin(HC_DOTS[i]) * (T.HC.r + 8), 3.2, 0, 7);
+      g.fillStyle = i < st.filled ? GOLD.base : "#1A160D"; g.fill(); g.lineWidth = 1.2; g.strokeStyle = GOLD.dark; g.stroke();
+    }
   }
   function drawFlippers(g) {
     G.m.world.flippers.forEach(function (f) {
@@ -727,93 +750,61 @@
     if (h !== chipKey) { chipKey = h; $("chips").innerHTML = h; }
   }
 
-  /* ---------- 自己ベストとの競走（SCORE の下のゲージ） ----------
-   * 左端 0・右端＝自己ベスト。オレンジ＝今の得点、グレーの印＝「自己ベストのときの今ごろ」。
-   * 判定と位置は logic.js（compareBest・raceBar・nextBestCue）。ここは表示だけ。DOM は値が変わったときだけ書く。
+  /* ---------- 電光スコアボードの数字（スコア・自己ベスト・残り時間） ----------
+   * スコアは、得点が入るとなめらかに数え上がる。LED は、見せる値が変わったときだけ描く。
    */
-  var race = null, RE = null;
-  function resetRace() {
-    if (!RE) {
-      RE = {};
-      ["race", "race-left", "race-right", "race-fill", "race-over", "race-best", "race-tip", "race-pace", "race-cue", "hud-score"].forEach(function (id) { RE[id] = document.getElementById(id); });
-    }
-    race = { fill: 0, best: 1, pace: 0, diff: 0, over: 0, toBest: G.best.score, textAt: 0, left: null, right: null, cls: null, tf: {}, burstAt: 0, recorded: false };
-    G.recordUntil = 0;
-    clearTimeout(cueTimer); RE["race-cue"].className = "race-cue";
-    RE["hud-score"].classList.remove("close", "new");
+  var BIG = { thick: 2, len: 4 }, SMALL = { thick: 1, len: 3 }, SIX = "888,888";     // 6 桁が収まる大きさにそろえる（桁が増えても大きさが変わらない）
+  var COUNT_STEP = 45, HEAT_MS = 900;                                              // 数え上がりの描き直しの間隔・明るくなるまでの時間（ms）
+  var sb = { val: 0, to: null, heat: 0, key: "", at: 0 }, timeKey = "";
+  function comma(n) { return n.toLocaleString("en-US"); }
+  function resetScore() { sb.val = 0; sb.to = null; sb.heat = 0; sb.key = ""; G.recordUntil = 0; $("sb").classList.remove("record"); }
+  /** 7 桁以上のときだけ、入るところまで粒を小さくする */
+  function ledFit(box, text, o) { return LED.fit(text.length > SIX.length ? text : SIX, box.clientWidth, box.clientHeight, o); }
+  /** 画面の大きさに合わせて数字の大きさを決め直し、全部描き直す */
+  function layoutBoard() {
+    var best = G.best.score ? comma(G.best.score) : "---", box = $("best-box");
+    LED.clear(); sb.key = timeKey = "";
+    LED.board($("best-led"), best, ledFit(box, best, SMALL), SMALL);
+    box.setAttribute("aria-label", "自己ベスト " + (G.best.score ? best : "なし"));
+    if (G.m) { updateScore(); updateTime(); }
   }
-  function setTf(id, v) { if (race.tf[id] !== v) { race.tf[id] = v; RE[id].style.transform = v; } }
-  function pct(v) { return (v * 100).toFixed(2) + "%"; }
-  function signed(n) { return (n > 0 ? "+" : n < 0 ? "−" : "±") + Math.abs(n).toLocaleString(); }
-  function cmpBest() { return L.compareBest(G.score(), G.best.score, G.best.timeline, L.elapsed(G.m.half, G.m.time)); }
-  function updateRace(dt) {
-    if (!race) return;
-    var best = G.best.score, now = performance.now(), cmp = cmpBest();
-    var burst = race.burstAt && now - race.burstAt < 380;           // 更新した瞬間：いったん満タンにしてから「更新中」の形へ
-    var to = burst ? { fill: 1, best: 1, pace: cmp.pace / best } : L.raceBar(cmp, best);
-    var k = !dt || G.reduce ? 1 : 1 - Math.exp(-dt / 110), kp = !dt || G.reduce ? 1 : 1 - Math.exp(-dt / 160);
-    race.fill += (to.fill - race.fill) * k; race.best += (to.best - race.best) * k; race.pace += (to.pace - race.pace) * k;
-    race.diff += (cmp.diff - race.diff) * kp; race.over += (cmp.over - race.over) * kp; race.toBest += (cmp.toBest - race.toBest) * kp;
-    var over = cmp.mode === "over" && !burst;
-    var cls = "race " + (over ? "over" : cmp.mode === "over" ? "chase" : cmp.mode) + (cmp.mode === "none" ? "" : cmp.diff > 0 ? " lead" : " behind") +
-      (cmp.mode === "chase" && cmp.ratio >= 0.8 ? " near" : "") + (burst ? " burst" : "") +
-      (race.pace < 0.14 ? " pl" : race.pace > 0.86 ? " pr" : "");
-    if (cls !== race.cls) { race.cls = cls; RE.race.className = cls; }
-    if (cmp.mode === "none") {
-      if (race.left !== "none") { race.left = "none"; RE["race-left"].textContent = "最初の記録を作ろう"; RE["race-right"].textContent = ""; }
-      return;
-    }
-    setTf("race-fill", "scaleX(" + Math.min(race.fill, race.best).toFixed(4) + ")");
-    setTf("race-over", "translateX(" + pct(race.best) + ") scaleX(" + Math.max(0, race.fill - race.best).toFixed(4) + ")");
-    setTf("race-best", "translateX(" + pct(race.best) + ")");
-    setTf("race-tip", "translateX(" + pct(Math.min(1, race.fill)) + ")");
-    setTf("race-pace", "translateX(" + pct(race.pace) + ")");
-    if (dt && now - race.textAt < 70) return;                        // 数字は 1 秒に 14 回まで
-    race.textAt = now;
-    function near(v, target) { return Math.abs(v - target) < 10 ? target : Math.round(v / 10) * 10; }
-    var left = cmp.mode === "over" ? "自己ベスト <b>+" + Math.max(10, near(race.over, cmp.over)).toLocaleString() + "</b> 更新中"
-      : "自己ベスト " + best.toLocaleString() + (cmp.toBest ? "　あと <b>" + near(race.toBest, cmp.toBest).toLocaleString() + "</b>" : "　<b>並んだ！</b>");
-    var d = near(race.diff, cmp.diff), right = (d > 0 ? "▲ " : d < 0 ? "▼ " : "") + "ペース <b>" + signed(d) + "</b>";
-    if (left !== race.left) { race.left = left; RE["race-left"].innerHTML = left; }
-    if (right !== race.right) { race.right = right; RE["race-right"].innerHTML = right; }
+  /** dt なし：数え上げずに、いまの得点をそのまま出す */
+  function updateScore(dt) {
+    var to = G.score(), box = $("score-box");
+    if (to !== sb.to) { sb.to = to; box.setAttribute("aria-label", "スコア " + comma(to)); }
+    sb.val = !dt || G.reduce ? to : sb.val + (to - sb.val) * (1 - Math.exp(-dt / 110));
+    if (Math.abs(to - sb.val) < 10) sb.val = to;
+    if (G.st.cue.stage >= 4) sb.heat = G.reduce ? 1 : Math.min(1, sb.heat + (dt || 0) / HEAT_MS);   // 自己ベストを超えた：ゆっくり明るくなり、そのまま
+    var shown = comma(sb.val === to ? to : Math.round(sb.val / 10) * 10), key = shown + "|" + sb.heat;
+    if (key === sb.key || (dt && sb.key && G.clock - sb.at < COUNT_STEP)) return;
+    sb.key = key; sb.at = G.clock;
+    LED.board($("score-led"), shown, ledFit(box, shown, BIG), BIG, sb.heat);
   }
-  /** ゲージの文字の行に重ねる短い合図（盤面には出さない） */
-  var cueTimer = 0;
-  function raceCue(text, kind, ms) {
-    var el = RE["race-cue"];
-    el.textContent = text; el.className = "race-cue"; void el.offsetWidth; el.className = "race-cue show " + (kind || ""); el.style.animationDuration = (ms || 1500) + "ms";
-    clearTimeout(cueTimer); cueTimer = setTimeout(function () { el.className = "race-cue"; }, ms || 1500);
+  function updateTime() {
+    var sec = Math.ceil(G.m.time / 1000), key = String(sec), box = $("hud-time");
+    if (key === timeKey) return;
+    timeKey = key;
+    LED.draw($("time-led"), (sec < 10 ? " " : "") + sec, { pitch: parseFloat(getComputedStyle(box).getPropertyValue("--pitch")), thick: 2, len: 4, color: sec <= L.COUNT_FROM ? "red" : "amber", off: true });
+    box.setAttribute("aria-label", "残り" + sec + "秒");
   }
+  /** 自己ベストに近づいた・超えた合図（50・80・95% と、超えたあとの 5,000 点ごとは音だけ） */
   function checkBestCue() {
     var st = G.st;
     if (G.clock < st.cueHold) return;
     var cue = L.nextBestCue(st.cue, G.score(), G.best.score);
     if (!cue) return;
     if (cue.id === "record") return recordMoment();
-    if (cue.id === "half") raceCue("折り返し！");
-    if (cue.id === "near") raceCue("自己ベストまであと " + cue.toBest.toLocaleString());
-    if (cue.id === "close") { raceCue("あと少し！", "strong"); RE["hud-score"].classList.add("close"); }
-    if (cue.id === "plus") raceCue("+" + cue.n.toLocaleString(), "gold");
     Sound.play(cue.id === "plus" ? "bestplus" : "bestcue", st.cue.stage);
   }
   /* ---------- HC の作戦（COACH'S CALL） ---------- */
-  var hcShown = null, hcPending = null;
-  function resetHc() { hcShown = null; hcPending = null; G.hcUntil = 0; var f = $("hc-face"); f.innerHTML = ""; f.appendChild(Faces.avatar(G.hcM, "20px")); }
-  function updateHcBadge() {
-    var s = G.m.score, st = L.hcStep(s.hc), key = s.hc + "|" + (s.boost > 0);
-    if (key === hcShown) return;
-    hcShown = key; var dots = "";
-    for (var i = 0; i < st.span; i++) dots += "<i" + (i < st.filled ? " class='on'" : "") + "></i>";
-    $("hc-badge").classList.toggle("active", st.level > 0);
-    $("hc-mult").textContent = "×" + L.boostMult(st.mult, s.boost > 0).toFixed(1); $("hc-dots").innerHTML = st.next ? dots : "MAX";
-  }
-  function bumpHc() { setTimeout(function () { var el = $("hc-badge"); el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }, G.reduce ? 0 : 520); }
+  var hcPending = null;
+  function resetHc() { hcPending = null; G.hcUntil = 0; }
   /** 段階が上がった合図（NEW RECORD! が出ていれば終わるまで待つ） */
   function checkHc() { if (hcPending && performance.now() >= (G.recordUntil || 0)) { var up = hcPending; hcPending = null; hcMoment(up); } }
   function hcMoment(up) {
     var text = "得点 ×" + up.mult.toFixed(1), ms = 1500 + up.level * 200;
     Sound.play("hccall", up.level); vibrate([30, 40, 50]);
-    if (G.m.phase !== "play") { raceCue(up.call + " " + text, "hc"); return; }
+    if (G.m.phase !== "play") { note(up.call, text, "hc", 1700); return; }
     if (G.reduce) return bigText(up.call, "hc", { sub: text, ms: ms, pr: 5 });
     var layer = $("fx-layer"); layer.querySelectorAll(".big-text, .cutin").forEach(function (o) { o.remove(); });
     var el = document.createElement("div"); el.className = "cutin cutin-hc lv" + up.level; el.style.animationDuration = ms + "ms";
@@ -825,31 +816,23 @@
   }
   /** 試合中に自己ベストを超えた瞬間（操作は止めない） */
   function recordMoment() {
-    race.burstAt = performance.now(); clearTimeout(cueTimer); RE["race-cue"].className = "race-cue";
-    RE["hud-score"].classList.remove("close"); RE["hud-score"].classList.add("new");
+    $("sb").classList.add("record");
     Sound.play("newrecord"); vibrate([40, 40, 40, 40, 90]);
-    if (G.m.phase !== "play") raceCue("NEW RECORD!", "gold");
+    if (G.m.phase !== "play") note("NEW RECORD!", "自己ベスト更新！", "record", 1900);
     else { bigText("NEW RECORD!", "record", { sub: "自己ベスト更新！", ms: 1900, pr: 8 }); G.recordUntil = performance.now() + 1425; }
     if (window.FX && !G.reduce) {
-      var c = FX.centerOf(RE["race-fill"].parentNode), w = RE["race-fill"].parentNode.offsetWidth;
+      var c = FX.centerOf($("score-box")), w = $("score-box").offsetWidth;
       for (var i = 0; i < 6; i++) FX.burst(c.x + w * (i / 5 - 0.5), c.y, 9, 0.55);
       FX.rain(90, { spread: 700, life: 2600, fill: 0.4 });
     }
   }
 
   /* ---------- 上の表示 ---------- */
-  var lastTimeShown = null, lastScore = null;
   G.updateHud = function (dt) {
-    var m = G.m, s = m.score, sec = Math.ceil(m.time / 1000), key = sec + "@" + window.devicePixelRatio + (window.innerHeight <= 700 ? "s" : "");
-    if (s.score !== lastScore) { lastScore = s.score; $("score").textContent = s.score.toLocaleString(); $("hud-score").classList.toggle("wide", s.score >= 100000); }
-    $("hud-half").textContent = m.half === 1 ? "前半" : "後半";
-    if (key !== lastTimeShown) {                              // LED は数字が変わったときだけ描く
-      lastTimeShown = key;
-      LED.draw($("time-led"), (sec < 10 ? " " : "") + sec, { pitch: window.innerHeight <= 700 ? 2.2 : 2.67, thick: 2, len: 4, color: sec <= L.COUNT_FROM ? "red" : "amber", off: true });
-      $("hud-time").setAttribute("aria-label", "残り" + sec + "秒");
-    }
-    updateCountdown(); updateHcBadge(); updateGauge(); updateRace(dt);
-    if (G.active) Sound.scene(s.boost > 0 ? "fever" : sec <= 10 ? "last10" : "game");
+    var m = G.m, half = m.half === 1 ? "前半" : "後半";
+    if ($("hud-half").textContent !== half) $("hud-half").textContent = half;
+    updateScore(dt); updateTime(); updateCountdown(); updateGauge();
+    if (G.active) Sound.scene(m.score.boost > 0 ? "fever" : m.time <= 10000 ? "last10" : "game");
   };
 
   /* ---------- 結果 ---------- */

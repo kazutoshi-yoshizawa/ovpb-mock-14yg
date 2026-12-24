@@ -187,82 +187,38 @@ button { font-family: inherit; }
 }
 #scr-game.fever .arena::after { opacity: 1; }
 #scr-game > *:not(.arena) { position: relative; z-index: 1; }
-.hud { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 58px; }
-.hud-half { flex: none; font-size: 14px; font-weight: 900; background: var(--orange); border-radius: 999px; padding: 4px 10px; }
-/* 残り時間：黒いパネルに LED の数字（js/led.js）。残り 3 秒からは赤、1 秒ごとにパネルが少しふくらむ */
-.hud-time { flex: none; display: flex; padding: 3px 5px; border-radius: 7px; background: #060606; border: 2px solid #37373C; transition: border-color .3s, box-shadow .3s; }
-.hud-time canvas { display: block; }
-.hud-time.cd5, .hud-time.cd3, .hud-time.cd1 { animation: timeTickA .5s ease-out; }
-.hud-time.cd4, .hud-time.cd2 { animation: timeTickB .5s ease-out; }
+/* 上段：ピンボール台の電光スコアボード（黒いパネル 1 枚。左＝残り時間、中央＝スコア、右＝自己ベスト）。高さは --h で決め、台の大きさの計算（game.js の resize）が見る */
+.sb-wrap { flex: none; padding: 4px 5px 2px; }   /* まわりのすき間は、高さの計算に入るよう余白（padding）で取る */
+.sb { position: relative; --h: 80px; --side: 76px; display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side); height: var(--h); padding: 3px 5px 2px;
+  border: 2px solid #4A4A50; border-radius: 11px; background: radial-gradient(circle, rgba(255,255,255,.05) .7px, transparent 1px) 0 0 / 4px 4px, linear-gradient(#0D0C0B, #050505); box-shadow: inset 0 0 0 1px #000, inset 0 0 14px rgba(237,109,0,.16), 0 0 0 1px #000; }
+.sb small { font-size: 11px; font-weight: 900; line-height: 13px; letter-spacing: .12em; color: var(--sub); white-space: nowrap; }
+.sb-main { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.sb-main::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; background: radial-gradient(ellipse at 50% 60%, rgba(255,140,40,.42), transparent 70%); }
+.sb.record .sb-main::before { opacity: 1; }
+.sb-led { position: relative; flex: 1; width: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; margin: -3px 0 -2px; }   /* 数字の絵には、にじみの余白が付いているので、少しはみ出させて大きく使う */
+.sb-best .sb-led { width: calc(100% + 6px); }
+.sb canvas { display: block; flex: none; }
+.sb-side { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+/* 右の札：BEST → NEW RECORD（重ねて、なめらかに入れかえる） */
+.sb-tag { position: relative; width: 100%; text-align: center; } .sb-tag span { display: block; transition: opacity .7s ease; }
+.sb-tag .rec { position: absolute; inset: 0; opacity: 0; font-size: 10px; letter-spacing: 0; border-radius: 4px; background: var(--orange); color: #fff; }
+.sb.record .sb-tag span { opacity: 0; } .sb.record .sb-tag .rec { opacity: 1; }
+.sb-time { padding-left: 32px; justify-content: space-between; }
+.hud-half { flex: none; font-size: 11px; font-weight: 900; line-height: 14px; background: var(--orange); border-radius: 999px; padding: 0 8px; }
+/* 残り時間：LED の数字（js/led.js）。残り 3 秒からは赤、1 秒ごとに少しふくらむ */
+.hud-time { --pitch: 2; flex: none; margin: auto 0; display: flex; padding: 1px 2px; border-radius: 5px; border: 1.5px solid transparent; transition: border-color .3s, box-shadow .3s; }
+.hud-time.cd3, .hud-time.cd1 { animation: timeTickA .5s ease-out; }
+.hud-time.cd2 { animation: timeTickB .5s ease-out; }
 @keyframes timeTickA { 0% { transform: scale(1.14); } 100% { transform: scale(1); } }
 @keyframes timeTickB { 0% { transform: scale(1.14); } 100% { transform: scale(1); } }
 /* ブースト中は時計が止まっている印に、枠がオレンジになる */
 #scr-game.fever .hud-time { border-color: var(--orange); box-shadow: 0 0 10px rgba(237,109,0,.6); }
-/* HC の作戦の札：小さな顔・いまの倍率・次の段階までの点 4 つ。金色は HC 専用 */
-.hc-badge { flex: none; width: 62px; padding: 3px 4px 4px; border-radius: 9px; border: 1.5px solid #4A4436; background: #15130E; text-align: center; transition: border-color .4s, box-shadow .4s; }
-.hc-badge[hidden] { display: none; }
-.hcb-top { display: flex; align-items: center; justify-content: center; gap: 3px; }
-.hcb-top .avatar { box-shadow: 0 0 0 1.5px var(--hc); }
-.hcb-top b { font-size: 15px; font-weight: 900; color: #A89F88; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.hcb-dots { display: flex; justify-content: center; align-items: center; gap: 4px; height: 9px; margin-top: 3px; font-size: 10px; font-weight: 900; line-height: 9px; color: var(--hc-l); letter-spacing: .1em; }
-.hcb-dots i { width: 6px; height: 6px; border-radius: 50%; background: #3A3528; }
-.hcb-dots i.on { background: var(--hc); }
-.hc-badge.active { border-color: var(--hc); background: linear-gradient(160deg, #3A2C08, #17120A); box-shadow: 0 0 10px rgba(242,185,44,.4); }
-.hc-badge.active .hcb-top b { color: #FFD65A; }
-.hc-badge.bump { animation: hcBump .4s ease-out; }
+/* 一時停止：見た目は左下の角に小さく、押せる範囲は 44px 角 */
+.sb-pause { position: absolute; left: 0; bottom: 0; z-index: 1; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+.sb-pause i { position: absolute; left: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 7px; background: linear-gradient(#E6E6EA, #E6E6EA) 8px 50% / 3.5px 12px no-repeat, linear-gradient(#E6E6EA, #E6E6EA) 14.5px 50% / 3.5px 12px no-repeat, var(--panel-2); }
+.sb-pause:active i { transform: scale(.92); background-color: #55555c; }
 @keyframes hcBump { 40% { transform: scale(1.16); } }
 .ring-gold { border: 0; box-shadow: 0 0 0 4px var(--hc), 0 0 0 5px #6E4B05, 0 0 14px 4px rgba(242,185,44,.45); }
-.hud-score { flex: 1; min-width: 0; text-align: right; line-height: 1; }
-.hud-score small { display: block; font-size: 11px; color: var(--sub); font-weight: 800; letter-spacing: .1em; }
-.hud-score b { color: var(--orange-l); font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums; }
-.hud-score b { display: inline-block; transform-origin: 100% 60%; transition: transform .4s ease-out; }
-.hud-score.close b { transform: scale(1.14); }
-.hud-score.wide b { font-size: 24px; }
-.hud-score.wide.close b { transform: scale(1.04); }
-.score-new { display: none; font-style: normal; font-size: 10px; color: var(--ink); background: #FFE2B8; border-radius: 5px; padding: 1px 5px; margin-right: 6px; letter-spacing: 0; }
-.hud-score.new .score-new { display: inline-block; }
-/* タイムゲージは非表示（2026-12-22：残り秒数とカウントダウンがあるので外した。戻すときは display を消す） */
-
-/* 自己ベストとの競走：左端 0・右端＝自己ベスト。グレーの印＝自己ベストのときの今ごろ */
-.race { flex: none; position: relative; height: 44px; padding: 6px 14px 0; }
-.race-text { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; line-height: 17px; height: 17px; color: var(--sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.race-text b { font-size: 14px; color: var(--text); }
-.race.lead #race-right, .race.lead #race-right b { color: var(--orange-l); }
-.race.behind #race-right b { color: var(--sub); }
-.race-track { position: relative; height: 9px; margin-top: 2px; }
-.race-bar { position: absolute; inset: 0; border-radius: 5px; overflow: hidden; background: rgba(255,255,255,.14); }
-.race-bar i { position: absolute; inset: 0; transform: scaleX(0); transform-origin: 0 50%; will-change: transform; }
-#race-fill { background: linear-gradient(90deg, var(--orange-d), var(--orange)); }
-#race-over { background: linear-gradient(90deg, #FFC98F, #FFF4E2); }
-/* 位置の印：幅いっぱいの箱を横にずらし、その左端に描く */
-.race-pos { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
-.race-pos::before { content: ""; position: absolute; }
-.race-pos small { position: absolute; left: 0; top: 12px; transform: translateX(-50%); font-size: 9px; font-weight: 800; line-height: 1; color: var(--sub); white-space: nowrap; }
-.race-pace::before { left: -1.5px; top: -3px; width: 3px; height: 15px; border-radius: 2px; background: #C9C9D0; box-shadow: 0 0 0 1px var(--bg); }
-.race.pl .race-pace small { transform: translateX(-3px); }
-.race.pr .race-pace small { transform: translateX(calc(-100% + 3px)); }
-.race-tip::before { left: -6px; top: -1.5px; width: 12px; height: 12px; border-radius: 50%; background: var(--orange-l); box-shadow: 0 0 0 2px var(--bg); }
-.race.near .race-tip::before { animation: tipBeat 1.3s ease-in-out infinite; }
-@keyframes tipBeat { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px var(--bg), 0 0 4px 2px rgba(255,154,60,.35); } 45% { transform: scale(1.4); box-shadow: 0 0 0 2px var(--bg), 0 0 12px 5px rgba(255,154,60,.6); } }
-.race-best { opacity: 0; }
-.race-best::before { left: -1px; top: -3px; width: 2px; height: 15px; background: #fff; box-shadow: 0 0 0 1px var(--bg); }
-.race-best small { color: #fff; }
-.race.over .race-best { opacity: 1; }
-.race.over .race-pace small { display: none; }
-.race.over .race-tip::before { background: #FFF4E2; box-shadow: 0 0 0 2px var(--bg), 0 0 10px 3px rgba(255,226,184,.55); }
-.race.over #race-left, .race.over #race-left b { color: #FFE2B8; }
-.race.over #race-left b { font-size: 15px; }
-.race.burst .race-bar { animation: raceBurst .38s ease-out; }
-@keyframes raceBurst { 0% { transform: none; } 45% { transform: scale(1.03, 1.9); box-shadow: 0 0 22px 6px rgba(255,154,60,.8); } 100% { transform: none; box-shadow: none; } }
-.race.none .race-track { display: none; }
-.race.none .race-text { justify-content: center; font-size: 14px; line-height: 32px; height: 32px; color: var(--orange-l); }
-.race-cue { position: absolute; left: 50%; top: 1px; transform: translateX(-50%); visibility: hidden; height: 20px; line-height: 20px; padding: 0 16px; border-radius: 999px; background: var(--orange); color: #fff; font-size: 14px; font-weight: 900; white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 2px var(--bg); }
-.race-cue.show { visibility: visible; animation: cueIn 1.5s ease-out both; }
-.race-cue.strong { background: #fff; color: #B34F00; }
-.race-cue.hc { background: linear-gradient(180deg, #FFE48A, var(--hc)); color: #2A1D00; }
-.race-cue.gold { background: #FFE2B8; color: var(--ink); }
-@keyframes cueIn { 0% { opacity: 0; transform: translateX(-50%) translateY(6px) scale(.8); } 14% { opacity: 1; transform: translateX(-50%) scale(1.08); } 24%, 82% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-50%); } }
-
 .board-area { flex: none; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 6px; }
 .board-area { margin-top: auto; }
 .game-foot { margin-bottom: auto; }
@@ -475,14 +431,10 @@ button { font-family: inherit; }
 
 /* 小さい画面 */
 @media (max-height: 680px) {
-  .hud { min-height: 52px; }
   .t-big { font-size: 36px; }
   .title-logo { width: 130px; }
 }
 @media (max-width: 370px) {
-  .hud { gap: 5px; padding-left: 7px; padding-right: 8px; }
-  .hud .icon-btn { width: 42px; min-width: 0; }
-  .hud-half { padding: 4px 6px; font-size: 13px; }
   .sp-row .intro-text .name { font-size: 16px; }
   .sp-desc { font-size: 12px; }
   .howto-hc .howto-text b { font-size: 17px; }
@@ -747,14 +699,12 @@ body.reduce .big-text { animation: none !important; }
 .shot-line { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; color: var(--sub); } .shot-line b { color: #fff; font-size: 17px; }
 .rec-plays { text-align: center; font-size: 14px; color: var(--sub); } .rec-plays b { color: #fff; font-size: 17px; }
 .setting small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); }
-.hud { min-height: 54px; padding: 4px 10px; } .race { height: 42px; padding-top: 2px; }
 @media (max-height: 800px) {                      /* 低い画面：上下の段を詰めて、台を大きく */
-  .hud { min-height: 46px; padding-top: 2px; padding-bottom: 1px; } .hud .icon-btn { height: 44px; min-height: 0; }
-  .race { height: 38px; padding-top: 1px; } .race-text { height: 15px; line-height: 15px; } .race-track { margin-top: 1px; } .race-pos small { top: 11px; } .race.none { height: 28px; } .race.none .race-text { line-height: 26px; height: 26px; }
+  .sb-wrap { padding: 2px 4px 0; } .sb { --h: 66px; padding: 2px 4px 0; } .hud-time { --pitch: 1.67; }
 }
+@media (max-width: 380px) { .sb { --side: 74px; } }
 @media (max-height: 700px) {
-  .hud { min-height: 44px; padding-top: 1px; padding-bottom: 0; } .hud .icon-btn { height: 42px; } .hud-time { padding: 2px 4px; }
-  .race { height: 37px; padding-top: 0; } .race.none { height: 25px; } .race.none .race-text { line-height: 23px; height: 23px; }
+  .sb { --h: 60px; } .sb small { line-height: 11px; font-size: 10px; } .hud-half { line-height: 13px; }
   .game-foot { padding: 0 8px 2px; } .mvp-box { height: 28px; } .mr1 .avatar { width: 24px !important; height: 24px !important; } .gauge { height: 20px; }
   .guide { font-size: 15px; padding: 5px 12px 6px; } .guide small { font-size: 12px; }
   .launch-hint { font-size: 13px; padding: 6px 10px; }

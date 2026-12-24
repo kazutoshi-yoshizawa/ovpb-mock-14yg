@@ -5,14 +5,15 @@
   var L = window.Logic;
   var COLORS = {   // hot：粒の中心、on：粒、glow：にじみ
     amber: { hot: "#FFE9B0", on: "#FF9F1C", glow: "255,140,20" },
+    white: { hot: "#FFFFFF", on: "#FFE9D2", glow: "255,150,60" },   // 自己ベストを超えたあとのスコア（白熱した明るさ）
     red: { hot: "#FFC9BF", on: "#FF3B30", glow: "255,50,36" }
   };
   var OFF = "#2C2622";   // 消えている粒：パネルより少し明るい暗い茶
 
   /**
-   * canvas に text（0〜9・コロン・空白＝全部消灯）を描く。canvas の大きさも合わせる。
+   * canvas に text（0〜9・コロン・カンマ・ハイフン・空白＝全部消灯）を描く。canvas の大きさも合わせる。
    * o.pitch：粒の間隔（px）、o.thick：セグメントの太さ（粒の列の数）、o.len：セグメントの長さ（粒の数）、
-   * o.color：amber / red、o.off：消えている粒も描く、o.rim：点いた粒の下に敷く、数字の形の暗い影の濃さ（0〜1。写真の上に浮かべるとき）、
+   * o.color：amber / white / red、o.off：消えている粒も描く、o.rim：点いた粒の下に敷く、数字の形の暗い影の濃さ（0〜1。写真の上に浮かべるとき）、
    * o.glow：にじみの強さ（省くと 0.34）、o.glowR：にじみの広さ（粒の間隔の何倍か。省くと 1.25）
    */
   function draw(canvas, text, o) {
@@ -49,5 +50,36 @@
       dot(q[0], q[1], r, gr);
     });
   }
-  window.LED = { draw: draw };
+
+  /* ---------- スコアボードの数字（値が何度も変わるので、1 文字ずつ描いた絵を使い回す） ---------- */
+  var glyphs = {}, PAD = 1;               // PAD：文字の絵のまわりの、にじみのための余白（粒の数）
+  function scale() { return Math.max(2, Math.min(window.devicePixelRatio || 1, 3)); }   // 画面が粗くても、粒の大きさを細かく選べるように
+  function gapOf(p, thick) { return Math.round(p * thick * 0.9); }
+  function glyph(ch, p, o, color) {
+    var key = [ch, p, o.thick, o.len, color].join("|"), c = glyphs[key];
+    if (!c) { c = glyphs[key] = document.createElement("canvas"); draw(c, ch, { pitch: p / Math.min(window.devicePixelRatio || 1, 3), thick: o.thick, len: o.len, color: color, off: true, pad: PAD }); }
+    return c;
+  }
+  function widthAt(text, p, o) {
+    return text.split("").reduce(function (a, ch) { return a + L.ledGlyph(ch, o.thick, o.len).w * p + gapOf(p, o.thick); }, PAD * 2 * p - gapOf(p, o.thick));
+  }
+  /** text が w×h（px）に収まる、いちばん大きな粒の間隔（canvas の画素） */
+  function fit(text, w, h, o) {
+    var k = scale(), p = Math.max(1, Math.floor(h * k / (2 * o.len + 3 * o.thick + PAD * 2)));
+    while (p > 1 && widthAt(text, p, o) > w * k) p--;
+    return p;
+  }
+  /** 粒の間隔 p で text を描く。mix（0〜1）：amber の上に、明るい white をどれだけ重ねるか */
+  function board(canvas, text, p, o, mix) {
+    var k = scale(), w = widthAt(text, p, o), h = (2 * o.len + 3 * o.thick + PAD * 2) * p, x = 0, g = canvas.getContext("2d");
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; canvas.style.width = w / k + "px"; canvas.style.height = h / k + "px"; }
+    else g.clearRect(0, 0, w, h);
+    text.split("").forEach(function (ch) {
+      var a = glyph(ch, p, o, "amber");
+      if (!(mix >= 1)) g.drawImage(a, x, 0);
+      if (mix > 0) { g.globalAlpha = mix; g.drawImage(glyph(ch, p, o, "white"), x, 0); g.globalAlpha = 1; }
+      x += a.width - PAD * 2 * p + gapOf(p, o.thick);
+    });
+  }
+  window.LED = { draw: draw, fit: fit, board: board, clear: function () { glyphs = {}; } };
 })();
