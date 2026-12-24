@@ -425,8 +425,8 @@
     } else { Sound.play("score"); vibrate(30); }
   }
   function timeUp(e) {
-    Sound.play(e.half === 1 ? "whistle" : "buzzer"); clearPress();
-    if (e.balls) raceCue("時間切れ！ ボールが落ちるまで有効", "strong", 2400);
+    Sound.play(e.half === 1 ? "whistle" : "buzzer");   // 押している指はそのまま（フリッパーは最後まで動く）
+    if (e.balls) raceCue("時間切れ！ ラストプレー あと 3 秒", "strong", 2400);
   }
   function halfEnd(e) {
     G.updateHud();

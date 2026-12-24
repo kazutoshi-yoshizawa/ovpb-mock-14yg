@@ -40,9 +40,9 @@ t("打ち出して 5 秒以内に落ちたら、時計を止めてやり直し�
   var at = m.time; run(m, 300); if (m.frozen) eq(m.time, at); eq(has(run(m, 3000, "launch"), "launch").length, 1);
 });
 t("ブースト中は時計が止まる", function () { var m = play(6); m.score.boost = 8000; var at = m.time; run(m, 1000); eq(m.time, at); ok(m.score.boost <= 7000); });
-t("時間切れ：フリッパーは止まり、落ちるまで得点は有効。そのあと必ず終わる", function () {
+t("時間切れ：フリッパーは動き続け、落ちるか 3 秒たつまで得点は有効。そのあと必ず終わる", function () {
   for (var s = 1; s <= 30; s++) {
-    var m = play(s); m.time = 50; m.input.left = m.input.right = true; var ev = run(m, 100); eq(has(ev, "timeup").length, 1); eq(m.world.flippers.some(function (f) { return f.up; }), false);
+    var m = play(s); m.time = 50; m.input.left = m.input.right = true; var ev = run(m, 100); eq(has(ev, "timeup").length, 1); eq(m.world.flippers.every(function (f) { return f.up; }), true); eq(M.OVERTIME_MAX, 3000);
     ev = run(m, M.OVERTIME_MAX + 200, "halfend"); eq(has(ev, "halfend").length, 1, "終わらない"); eq(m.phase, "done");
   }
 });

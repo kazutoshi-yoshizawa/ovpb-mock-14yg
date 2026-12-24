@@ -9,7 +9,7 @@
   var M = {};
 
   M.AUTO_LAUNCH = 3000;      // さわらなければ自動で打ち出すまで
-  M.OVERTIME_MAX = 9000;     // 時間切れのあと、ボールが落ちるのを待つ最大
+  M.OVERTIME_MAX = 3000;     // 時間切れのあとの「ラストプレー」の長さ。フリッパーは動く。落ちるか、この時間で終わる
   var STEP_MS = 1000 / T.HZ, FLIP_Y = T.flippers[0].y;
   var FLY_MS = { three: 620, dunk: 520, balto: 420 }, NET_MS = 520;
   var RELAUNCH = { turnover: 900, retry: 450, quick: 250 };   // 落ちてから、次のボールがランチャーに出るまで
@@ -96,9 +96,9 @@
       if (m.time <= 0) timeUp(m);
     } else m.overT += STEP_MS;
     if (!m.frozen) L.tickScore(s, STEP_MS).forEach(function (k) { emit(m, { t: "end", what: k }); if (k === "fast") endFast(m); });
-    // フリッパー（時間切れのあとは動かない）
+    // フリッパー（時間切れのあとも、ボールが残っている間は動く）
     for (i = 0; i < 2; i++) {
-      var f = w.flippers[i], up = m.phase === "play" && !!(f.side === "L" ? m.input.left : m.input.right);
+      var f = w.flippers[i], up = !!(f.side === "L" ? m.input.left : m.input.right);
       if (up && !f.up) emit(m, { t: "flip", side: f.side });
       f.up = up;
     }
