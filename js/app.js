@@ -479,7 +479,7 @@
     if (res.score >= COUPON_SCORE) {
       h += "<button class='btn btn-gold btn-lg wide' data-act='coupon'>🎟 来場クーポンを受け取る</button>";
     } else {
-      h += "<div class='coupon-hint'>" + COUPON_SCORE.toLocaleString() + "点以上で来場クーポン（あと <b>" + (COUPON_SCORE - res.score).toLocaleString() + "</b> 点）</div>";
+      h += "<div class='coupon-hint'>🎟 来場クーポンまで あと <b>" + (COUPON_SCORE - res.score).toLocaleString() + "</b> 点<small>（" + COUPON_SCORE.toLocaleString() + "点以上）</small></div>";
     }
     if (m) {
       var hasT = !!(TRIVIA[m.id] && TRIVIA[m.id].length);
