@@ -407,7 +407,8 @@
       var head = want.pos === 0 && !synthOn;      // 頭から鳴らすときは、すぐ全開で（合成からの切り替えは重ねる）
       stopSynth(fade); startTrack(want, head ? HEAD_FADE : fade);
     }
-    else { stopTrack(want, fade); if (bgmOn) startSynth(); else stopSynth(fade); }
+    // 曲を読み込んでいるあいだは無音で待つ（読み込めたら頭から鳴らす）。合成は、曲が使えないと分かったときだけ
+    else { stopTrack(want, fade); if (bgmOn && want.state === "none") startSynth(); else stopSynth(fade); }
   }
   function startSynth() {
     if (synthOn) return;
@@ -441,13 +442,13 @@
       if (p && p.then) p.then(ok, ng);
     });
   }
-  /** 裏で 1 曲ずつ読み込む（サウンドが ON のときだけ。入口の画面のうちから始める）。使えないときは黙って合成のまま */
+  /** 裏で 1 曲ずつ読み込む（サウンドが ON のときだけ。入口の画面のうちから始める）。読み込めるまでは無音。使えないときだけ合成に落とす */
   function loadTracks() {
     if (!wantLoad || LOAD_ORDER.some(function (k) { return tracks[k].state === "loading"; })) return;
     var key = LOAD_ORDER.filter(function (k) { return tracks[k].state === "idle" || (ctx && tracks[k].state === "fetched"); })[0];
     if (!key) return;
     var tr = tracks[key];
-    if (!tr.url || !window.fetch || !window.Promise || location.protocol === "file:") { tr.state = "none"; loadTracks(); return; }
+    if (!tr.url || !window.fetch || !window.Promise || location.protocol === "file:") { tr.state = "none"; route(ROUTE_FADE); loadTracks(); return; }
     tr.state = "loading";
     var early = false;                          // ctx ができる前にほどこうとしたか（だめでも、できてからもう一度試せる）
     (tr.raw ? Promise.resolve(tr.raw) : fetch(tr.url).then(function (r) {
@@ -462,7 +463,7 @@
       tr.end = Math.min(tr.end, buf.duration);
       tr.buf = buf; tr.state = "ready";
       route(ROUTE_FADE);                        // もうその場面なら、合成からクロスフェード
-    }).catch(function () { tr.state = early && tr.raw ? "fetched" : "none"; }).then(loadTracks);
+    }).catch(function () { tr.state = early && tr.raw ? "fetched" : "none"; if (tr.state === "none") route(ROUTE_FADE); }).then(loadTracks);
   }
   // クロスフェードの形（重なっているあいだの大きさが一定になる）
   var FADE_IN = new Float32Array(33), FADE_OUT = new Float32Array(33);
