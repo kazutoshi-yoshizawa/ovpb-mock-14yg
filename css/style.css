@@ -792,3 +792,135 @@ body.reduce .big-text { animation: none !important; }
   .result-body .mvp-av { zoom: .7; }
 }
 @media (max-width: 380px) { .result-body .coupon-hint { font-size: 12px; padding-left: 4px; padding-right: 4px; } .result-body .coupon-hint b { font-size: 15px; } .result-body .coupon-hint small { font-size: 11px; margin-left: 0; } }
+
+/* ---------- ほかの画面の見やすさ（2026-12-24）----------
+   考え方は試合終了ページと同じ。試合終了ページ・スコアボード・台には効かないよう、画面ごとの親にしぼって上書きする
+   ・オレンジは「その画面の主役」だけに。見出しは白い文字＋オレンジの線、その他の数字は白
+   ・補助の文字を明るく、できるだけ 13px 以上に
+   ・枠に細い線を入れて、黒地との境目をはっきり */
+#scr-home, #scr-howto, #scr-tipoff, #scr-halftime, #scr-cards, #scr-records, #scr-settings, #scr-coupon, .splash, .modal, .game-foot {
+  --sub: #D4D4DA; --sub-2: #B0B0B8; --panel: #212125; --line: #45454C; --tag: #C25700;   /* --tag：小さな札の地（白い小さな文字が読める濃さのオレンジ） */
+}
+.icon-btn { border: 1px solid var(--line); }
+/* 小見出し：白い文字＋左にオレンジの線 */
+.records-body .res-sec, #scr-home .ng-head, #scr-coupon .ng-head, .quiz-feedback .fb-head {
+  color: var(--text); font-size: 17px; line-height: 1.2; border-left: 5px solid var(--orange); padding-left: 10px; text-align: left; }
+.records-body .res-sec { margin-top: 8px; }
+/* 入口・タイトル */
+.splash-foot { font-size: 14px; }
+.splash-foot small { font-size: 13px; }
+@keyframes breathe { from { opacity: 1; } to { opacity: .7; } }   /* 「タップしてスタート」が薄くなりすぎないように */
+.title-sub + p { font-size: 13px !important; color: #D4D4DA !important; }   /* index.html の直書きを上書き */
+#scr-title .btn-sub { border-color: #5A5A62; }
+/* ホーム・来場クーポン */
+.btn-tile small { font-size: 14px; }
+#scr-home .next-game, #scr-coupon .next-game { border-top: 1px solid var(--line); }
+#scr-home .ng-vs small, #scr-coupon .ng-vs small { color: var(--sub); font-size: 14px; }
+#scr-home .ng-venue, #scr-coupon .ng-venue { color: var(--text); }
+#scr-home .sample-note, #scr-coupon .sample-note { font-size: 13px; color: var(--sub); }
+.coupon { flex: none; }   /* 低い画面で縮んで、日付と注記が切れていたのを防ぐ（はみ出す分はスクロール） */
+.coupon-gift { font-weight: 700; }
+.coupon-gift b { color: #fff; }
+.coupon-meta { font-size: 15px; }
+.coupon-stamp { opacity: 1; background: var(--panel); }
+/* 遊び方 */
+.howto-step:not(.howto-hc) { border: 1px solid var(--line); border-left: 5px solid var(--orange); padding: 11px 11px 11px 7px; }
+.howto-step:not(.howto-hc) .howto-text b { color: #fff; }
+.howto-text b { font-size: 19px; }
+.howto-pic { box-shadow: inset 0 0 0 1px var(--line); }
+.howto-note { color: var(--text); }
+/* 出場メンバー */
+.intro-row:not(.sp-row) { border: 1px solid var(--line); border-left: 6px solid var(--orange); padding-top: 9px; padding-bottom: 9px; }
+.intro-text .sub { font-weight: 700; }
+.new-badge { background: var(--tag); padding-left: 5px; padding-right: 5px; }
+.new-badge small { font-size: 11px; }
+/* ハーフタイム */
+.half-score small { font-size: 13px; }
+.half-vs { color: var(--text); }
+.half-vs .hv-ref { font-size: 13px; color: var(--sub); }
+.hv-row em { color: var(--text); }
+.quiz-label { font-size: 15px; background: var(--tag); }
+.btn-choice { border-color: #5A5A62; }
+.btn-choice.right { border-color: var(--orange-l); }
+.btn-choice.wrong.chosen { opacity: 1; }
+.quiz-feedback { border: 1px solid var(--line); padding: 13px; }
+.quiz-feedback small { font-size: 14px; color: var(--sub); }
+.quiz-feedback .fb-head { padding-top: 1px; }
+.subs-title { color: var(--text); }
+.subs-title::after { content: ""; display: block; width: 44px; height: 3px; border-radius: 2px; background: var(--orange); margin: 6px auto 0; }
+.sub-row { border: 1px solid var(--line); padding: 11px 7px; }
+.sub-side.out { opacity: 1; }                       /* 下がる人は、顔と札だけ控えめに。名前は読める明るさのまま */
+.sub-side.out .avatar { opacity: .65; }
+.sub-side.out .sub-name, .sub-side.out .num, .sub-side.out .team { color: var(--sub); }
+.sub-side.out .sub-tag { color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); }
+.sub-side.in .sub-tag { background: var(--tag); }
+/* 選手の紹介カード・プチ情報 */
+#scr-halftime .trivia-head, .modal .trivia-head { color: var(--text); }
+#scr-halftime .trivia-head small, .modal .trivia-head small { font-size: 13px; }
+#scr-halftime .trivia-item, .modal .trivia-item { border-top-color: #38383E; }
+.ic-info .sub, .cb-info .sub { font-size: 14px; }
+/* カード一覧・カードの表と裏 */
+.card-mini .cm-name { font-size: 13px; }
+.card-mini .num { color: #fff; font-size: 17px; }
+.card-mini .role { font-size: 12px; color: var(--sub); }
+.card-mini .cm-stars { font-size: 14px; }
+.card-mini.lv5 .cm-name, .card-mini.lv5 .cm-stars { text-shadow: 0 0 3px #000, 0 1px 2px #000; }   /* 明るい光の帯の上でも読めるように */
+.card-mini.locked { opacity: 1; background: #131315; border-style: dashed; }
+.card-mini.locked .cm-name { color: var(--sub-2); }
+.card-mini.locked .avatar-q { color: #8E8E96; background: #1B1B1E; box-shadow: 0 0 0 2px #55555C; }
+.cb-exp { background: rgba(255,255,255,.24); }
+.cb-next { font-size: 13px; }
+.cb-back-title { color: var(--text); border-left: 5px solid var(--orange); padding-left: 10px; line-height: 1.25; }
+.pf { border-bottom-color: rgba(255,255,255,.2); }
+/* 記録・称号 */
+.rec-best small { font-size: 15px; font-weight: 800; color: var(--text); }
+.records-body .tl-chart { border: 1px solid var(--line); }
+.records-body .tl-legend { font-size: 13px; color: var(--text); }
+.records-body .tl-chart text { font-size: 12px; }
+.records-body .tl-axis { stroke: #6E6E76; }
+.records-body .tl-half { stroke: #7C7C84; }
+.records-body .res-stats { text-align: center; }
+.records-body .res-stats > div { border: 1px solid var(--line); padding: 8px 4px 6px; }
+.records-body .res-stats small { font-size: 13px; font-weight: 800; }
+.records-body .res-stats b { font-size: 28px; }
+.records-body .top-list li { border: 1px solid var(--line); padding: 7px 11px; }
+.records-body .top-list small { font-size: 14px; }
+.records-body .top-list li:not(:first-child) .rk { border-color: #77777F; }   /* 1 位だけオレンジ */
+.records-body .badge { opacity: 1; background: #151517; border: 1px solid #38383E; padding: 7px; }
+.records-body .badge b { color: #C8C8D0; }
+.records-body .badge small { font-size: 13px; color: var(--sub-2); }
+.records-body .badge.got { background: var(--panel-2); border: 2px solid var(--orange); padding: 8px; }
+.records-body .badge.got b { color: #fff; }
+.records-body .badge.got small { color: var(--sub); }
+/* 設定・重ねる画面 */
+.setting { border: 1px solid var(--line); padding: 7px 15px; }
+.setting .switch { box-shadow: inset 0 0 0 1.5px #85858D; }
+.setting input:checked + .switch { box-shadow: none; }
+.small-note { font-size: 14px; }
+.modal-box p { font-size: 16px; color: var(--text); }
+/* 試合中の案内（スコアボードと台はそのまま） */
+.gauge { border-color: #5A5A62; }
+.gauge-label { text-shadow: 0 0 3px #000, 0 1px 2px #000; }   /* ゲージがたまって明るいオレンジになっても読めるように */
+@media (max-width: 370px) {   /* 幅のせまい画面：折り返しが増えないように */
+  .records-body .badge small { font-size: 12px; }
+  .small-note { font-size: 13px; }
+  .coupon-gift b { font-size: 18px; }
+  #scr-coupon .coupon .sample-note { font-size: 12px; letter-spacing: -.03em; }
+  #scr-home .ng-vs, #scr-coupon .ng-vs { font-size: 15px; letter-spacing: -.02em; }
+}
+/* ここからピンボールだけの部品 */
+.tip-label { font-size: 15px; line-height: 1.2; color: var(--text); border-left: 5px solid var(--orange); padding-left: 9px; margin: 2px 0 -2px; }
+.pos { background: var(--tag); font-size: 13px; margin-right: 5px; }
+.crew-row { border: 1px solid var(--line); padding: 11px 5px; }
+.crew-one small { font-size: 13px; color: var(--sub); }
+.crew-one em { background: var(--tag); font-size: 11px; }
+.howto-note.howto-fire { color: #fff; }
+.rec-plays { font-size: 15px; color: var(--text); }
+.setting small { font-size: 13px; }
+.mvp-box > span { font-size: 12px; line-height: 1.15; color: var(--text); }
+.gauge-label { font-size: 13px; }
+@media (max-width: 370px) {
+  .pos, .gauge-label { font-size: 12px; }
+  .intro-text .sub { font-size: 12px; }
+  .new-badge { padding-left: 3px; padding-right: 3px; }
+}
