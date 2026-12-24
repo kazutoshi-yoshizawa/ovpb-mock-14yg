@@ -405,7 +405,6 @@
     G.stop();
     var d = S.data, st = d.stats;
     var prevBest = st.best || 0, isRecord = res.score > prevBest;
-    var prevTl = L.validTimeline(d.bestTimeline, prevBest) ? d.bestTimeline : null;
     if (isRecord) d.bestTimeline = res.timeline;
     st.plays++; st.best = Math.max(prevBest, res.score);
     var c = res.counts;
@@ -417,6 +416,8 @@
     var now = new Date();
     d.top.push({ score: res.score, date: now.getFullYear() + "/" + (now.getMonth() + 1) + "/" + now.getDate() });
     d.top.sort(function (a, b) { return b.score - a.score; });
+    // 今回の順位：自分より高い記録の数＋1（同点は同じ順位）。10 位より下は「ランク外」
+    var rank = d.top.filter(function (t) { return t.score > res.score; }).length + 1;
     d.top = d.top.slice(0, 10);
     // 経験値
     var gains = [], seen = {};
@@ -436,9 +437,24 @@
     S.save();
     // MVP＝いちばん多く当たった選手（1 回も当たっていないときは出さない）
     var mvp = res.mvp && byId[res.mvp.id], mvpN = res.mvp ? res.mvp.n : 0;
-    renderResult(res, { isRecord: isRecord, prevBest: prevBest, prevTl: prevTl, gains: gains, newTitles: newTitles, mvp: mvp, mvpN: mvpN });
+    renderResult(res, { isRecord: isRecord, prevBest: prevBest, rank: rank, plays: st.plays, top: d.top, gains: gains, newTitles: newTitles, mvp: mvp, mvpN: mvpN });
     show("result");
     if (!isRecord) domConfetti(30);   // 更新したときは、得点が自己ベストの線を越えた瞬間に（revealScore）
+  }
+
+  /** 今回の得点が、これまでの記録（上位 10 件）の中で何位か。上位 5 件と、今回の行を並べる */
+  function rankHtml(score, info) {
+    var top = info.top, rank = info.rank, inTop = rank <= top.length && rank <= 10, h = "<div class='rank-box'>";
+    if (inTop) h += "<div class='rank-big" + (rank === 1 ? " first" : "") + "'><b>" + rank + "</b>位</div><div class='rank-sub'>これまでの " + info.plays + " 回の中で</div>";
+    else {
+      var last = top[top.length - 1];
+      h += "<div class='rank-big out'>ランク外</div><div class='rank-sub'>10位（" + num(last.score) + "点）まであと <b>" + num(last.score - score + 1) + "</b>点</div>";
+    }
+    h += "<ol class='top-list rank-list'>";
+    function row(i, me) { return "<li" + (me ? " class='me'" : "") + "><span class='rk'>" + (i + 1) + "</span><b>" + num(top[i].score) + "</b><small>" + (me ? "今回" : esc(top[i].date)) + "</small></li>"; }
+    for (var i = 0; i < Math.min(5, top.length); i++) h += row(i, inTop && i === rank - 1);
+    if (inTop && rank > 5) h += (rank > 6 ? "<li class='gap'>…</li>" : "") + row(rank - 1, true);
+    return h + "</ol></div>";
   }
 
   function renderResult(res, info) {
@@ -468,9 +484,7 @@
         (hasT && TRIVIA[m.id].length > 1 ? "<div class='mvp-more'>タップでほかのプチ情報 ›</div>" : "") + "</div>";
       match.mvp = m;
     }
-    var lines = [{ tl: res.timeline, cls: "cur", label: "今回" }];
-    if (pb) lines.unshift({ tl: info.prevTl, best: pb, cls: "ref", label: info.isRecord ? "これまでの自己ベスト" + (info.prevTl ? "" : "（目安）") : "自己ベスト" + (info.prevTl ? "" : "（目安）") });
-    h += "<div class='res-sec'>得点の進み方</div>" + timelineChart(lines);
+    h += "<div class='res-sec'>今回の順位</div>" + rankHtml(res.score, info);
     var c = res.counts;
     h += "<div class='res-stats'><div><small>ヒット</small><b>" + res.hits + "</b></div><div><small>シュート</small><b>" + res.shots + "</b></div><div><small>最長パス</small><b>" + c.maxPass + "</b></div></div>" +
       "<div class='shot-line'><span>2P <b>" + c.two + "</b></span><span>3P <b>" + c.three + "</b></span><span>DUNK <b>" + c.dunk + "</b></span><span>クイズ <b>" + (match.quizCorrect ? "正解" : "−") + "</b></span></div>";
