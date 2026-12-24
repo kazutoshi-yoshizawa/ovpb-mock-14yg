@@ -442,15 +442,16 @@
     if (!isRecord) domConfetti(30);   // 更新したときは、得点が自己ベストの線を越えた瞬間に（revealScore）
   }
 
-  /** 今回の得点が、これまでの記録（上位 10 件）の中で何位か。上位 5 件と、今回の行を並べる */
-  function rankHtml(score, info) {
-    var top = info.top, rank = info.rank, inTop = rank <= top.length && rank <= 10, h = "<div class='rank-box'>";
-    if (inTop) h += "<div class='rank-big" + (rank === 1 ? " first" : "") + "'><b>" + rank + "</b>位</div><div class='rank-sub'>これまでの " + info.plays + " 回の中で</div>";
-    else {
-      var last = top[top.length - 1];
-      h += "<div class='rank-big out'>ランク外</div><div class='rank-sub'>10位（" + num(last.score) + "点）まであと <b>" + num(last.score - score + 1) + "</b>点</div>";
-    }
-    h += "<ol class='top-list rank-list'>";
+  /** 今回の順位の 1 行（ファーストビュー用）。上位 10 件の中の順位。10 位より下は「ランク外」 */
+  function rankHeadHtml(score, info) {
+    var top = info.top, rank = info.rank, inTop = rank <= top.length && rank <= 10;
+    if (inTop) return "<div class='rank-head" + (rank === 1 ? " first" : "") + "'><small>今回の順位</small><span><b>" + rank + "</b>位</span><small>これまでの " + info.plays + " 回の中で</small></div>";
+    var last = top[top.length - 1];
+    return "<div class='rank-head out'><small>今回の順位</small><span>ランク外</span><small>10位まであと <b>" + num(last.score - score + 1) + "</b>点</small></div>";
+  }
+  /** これまでの記録の表（下のほう）。上位 5 件と、今回の行を並べる */
+  function rankListHtml(info) {
+    var top = info.top, rank = info.rank, inTop = rank <= top.length && rank <= 10, h = "<div class='rank-box'><ol class='top-list rank-list'>";
     function row(i, me) { return "<li" + (me ? " class='me'" : "") + "><span class='rk'>" + (i + 1) + "</span><b>" + num(top[i].score) + "</b><small>" + (me ? "今回" : esc(top[i].date)) + "</small></li>"; }
     for (var i = 0; i < Math.min(5, top.length); i++) h += row(i, inTop && i === rank - 1);
     if (inTop && rank > 5) h += (rank > 6 ? "<li class='gap'>…</li>" : "") + row(rank - 1, true);
@@ -473,7 +474,13 @@
     } else if (pb) {
       h += "<div class='res-best wait' id='res-verdict'>" + (res.score === pb ? "自己ベストに並びました！" : "自己ベストまであと <b>" + num(pb - res.score) + "</b>") + "</div>";
     }
-    // MVP はこのゲームの主役なので、得点のすぐ下に出す
+    // 1 画面目：スコア → 自己ベストまで → 今回の順位 → 来場クーポン → 本日の MVP
+    h += rankHeadHtml(res.score, info);
+    if (res.score >= COUPON_SCORE) {
+      h += "<button class='btn btn-gold btn-lg wide' data-act='coupon'>🎟 来場クーポンを受け取る</button>";
+    } else {
+      h += "<div class='coupon-hint'>" + COUPON_SCORE.toLocaleString() + "点以上で来場クーポン（あと <b>" + (COUPON_SCORE - res.score).toLocaleString() + "</b> 点）</div>";
+    }
     if (m) {
       var hasT = !!(TRIVIA[m.id] && TRIVIA[m.id].length);
       h += "<div class='mvp" + (hasT ? " tappable" : "") + "'" + (hasT ? " data-act='mvp-more' role='button'" : "") + "><div class='mvp-label'>本日の MVP</div><div class='mvp-av' id='mvp-av'></div>" +
@@ -484,16 +491,11 @@
         (hasT && TRIVIA[m.id].length > 1 ? "<div class='mvp-more'>タップでほかのプチ情報 ›</div>" : "") + "</div>";
       match.mvp = m;
     }
-    h += "<div class='res-sec'>今回の順位</div>" + rankHtml(res.score, info);
+    h += "<div class='res-sec'>これまでの記録</div>" + rankListHtml(info);
     var c = res.counts;
     h += "<div class='res-stats'><div><small>ヒット</small><b>" + res.hits + "</b></div><div><small>シュート</small><b>" + res.shots + "</b></div><div><small>最長パス</small><b>" + c.maxPass + "</b></div></div>" +
       "<div class='shot-line'><span>2P <b>" + c.two + "</b></span><span>3P <b>" + c.three + "</b></span><span>DUNK <b>" + c.dunk + "</b></span><span>クイズ <b>" + (match.quizCorrect ? "正解" : "−") + "</b></span></div>";
     if (byId[L.HC_ID]) h += "<div class='res-hc'><span id='res-hc-face'></span>HC の作戦　<b>×" + L.hcStep(res.hc).mult.toFixed(1) + "</b>（" + res.hc + " 回ヒット）</div>";
-    if (res.score >= COUPON_SCORE) {
-      h += "<button class='btn btn-gold btn-lg wide' data-act='coupon'>🎟 来場クーポンを受け取る</button>";
-    } else {
-      h += "<div class='coupon-hint'>" + COUPON_SCORE.toLocaleString() + "点以上で来場クーポン（あと <b>" + (COUPON_SCORE - res.score).toLocaleString() + "</b> 点）</div>";
-    }
     h += "<div class='res-sec'>獲得した経験値</div><div class='gain-list' id='gain-list'></div>";
     if (info.newTitles.length) {
       h += "<div class='res-sec'>称号を獲得</div><div class='title-badges'>" + info.newTitles.map(function (id) {

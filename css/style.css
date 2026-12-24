@@ -714,14 +714,27 @@ body.reduce .big-text { animation: none !important; }
 @media (max-width: 370px) { .cutin-hc .hc-call { font-size: 22px; } .cutin-hc { gap: 12px; } }
 
 /* 結果画面：今回の順位（これまでの記録の上位 10 件の中で） */
-.rank-box { background: var(--panel); border-radius: 14px; padding: 12px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
-.rank-big { font-size: 20px; font-weight: 900; color: var(--text); line-height: 1; }
-.rank-big b { font-size: 56px; color: var(--orange-l); font-variant-numeric: tabular-nums; margin-right: 2px; }
-.rank-big.first b { text-shadow: 0 0 22px rgba(237,109,0,.55); }
-.rank-big.out { font-size: 28px; color: var(--sub); padding: 8px 0; }
-.rank-sub { font-size: 13px; color: var(--sub); } .rank-sub b { color: var(--text); font-size: 16px; }
-.rank-list { margin-top: 4px; }
+.rank-head { display: flex; align-items: baseline; justify-content: center; gap: 10px; background: var(--panel); border-radius: 14px; padding: 6px 10px; }
+.rank-head small { font-size: 13px; color: var(--sub); font-weight: 800; } .rank-head small b { color: var(--text); font-size: 16px; }
+.rank-head span { font-size: 18px; font-weight: 900; color: var(--text); line-height: 1; }
+.rank-head span b { font-size: 40px; color: var(--orange-l); font-variant-numeric: tabular-nums; margin-right: 2px; }
+.rank-head.first span b { text-shadow: 0 0 22px rgba(237,109,0,.55); }
+.rank-head.out span { font-size: 22px; color: var(--sub); }
+.rank-box { background: var(--panel); border-radius: 14px; padding: 10px; }
+.rank-list { margin-top: 0; }
 .rank-list li { background: var(--bg); padding: 6px 12px; }
 .rank-list li.me { box-shadow: inset 0 0 0 2px var(--orange); }
 .rank-list li.me small { color: var(--orange-l); font-weight: 900; }
 .rank-list li.gap { justify-content: center; background: none; color: var(--sub); padding: 0; line-height: 1; }
+
+/* 来場クーポンの「あと◯点」は、順位のすぐ下に 1 行で */
+.coupon-hint { font-size: 13px; padding: 7px 8px; white-space: nowrap; }
+.coupon-hint b { font-size: 16px; }
+/* 背の低い画面：スコア・自己ベストまで・順位・クーポン・MVP の名前までを 1 画面目に収める */
+@media (max-height: 700px) {
+  .result-body { gap: 8px; }
+  .res-head { font-size: 18px; }
+  .res-score b { font-size: 46px; line-height: 1.1; }
+  .mvp { padding: 10px; }
+  .mvp-av { zoom: .75; }
+}
