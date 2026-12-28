@@ -32,13 +32,13 @@
       if (!o.full) { go(); return; }
       [3, 2, 1].forEach(function (n) {
         later(function () {
-          box.className = "ko count" + (o.reduce ? " still" : "");
+          box.className = "ko ko-count" + (o.reduce ? " still" : "");
           put("ko-num", n);
           if (o.tick) o.tick(n);
         }, t);
         t += STEP;
       });
-      box.className = "ko count";   // 最初の数字が出るまでのあいだも、触れないように
+      box.className = "ko ko-count";   // 最初の数字が出るまでのあいだも、触れないように
       later(go, t);
     },
     /** 数えている途中か（まだ試合が動いていない） */

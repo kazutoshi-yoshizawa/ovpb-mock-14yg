@@ -976,7 +976,7 @@ body.reduce #scr-title::before { animation: none; }
 
 /* ---------- 試合の始まりの演出「3・2・1・GO! VIKES!」（2026-12-28）。js/kickoff.js ---------- */
 #scr-game > .ko { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; pointer-events: none; }
-#scr-game > .ko.count { display: flex; pointer-events: auto; background: rgba(0,0,0,.38); }
+#scr-game > .ko.ko-count { display: flex; pointer-events: auto; background: rgba(0,0,0,.38); }
 #scr-game > .ko.go { display: flex; }
 .ko-text { font-weight: 900; line-height: 1; text-align: center; color: #fff; }
 .ko-num { font-size: min(52vw, 42vh, 300px); font-variant-numeric: tabular-nums; -webkit-text-stroke: min(1.6vw, 8px) var(--orange); paint-order: stroke fill;
