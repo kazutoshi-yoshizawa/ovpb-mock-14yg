@@ -77,6 +77,19 @@ t("はじめの 4 試合で、選手全員が 1 回は出る（出場の少な�
     eq(MEMBERS.filter(function (m) { return m.type === "player" && m.inGame !== false && !c[m.id]; }).map(function (m) { return m.name; }), []);
   }
 });
+t("クイズ：写真から名前を当てる 3 択は、名前の書き方（カタカナだけ／漢字まじり）が正解と同じ選手だけが並ぶ", function () {
+  var rng = L.rng(7), all = MEMBERS, players = L.gameMembers(all).filter(function (m) { return m.type === "player"; }), style = {};
+  players.forEach(function (m) { style[m.name] = L.nameStyle(m); });
+  ok(players.filter(function (m) { return L.nameStyle(m) === "kana"; }).length >= 3 && players.filter(function (m) { return L.nameStyle(m) === "other"; }).length >= 3, "どちらの書き方も 3 人以上いる");
+  ok(L.nameStyle({ name: "マット・ハームス" }) === "kana" && L.nameStyle({ name: "伊久江 ロイ英輝" }) === "other" && L.nameStyle({ name: "林 瑛司" }) === "other" && L.nameStyle({ name: "YUI" }) === "other");
+  players.forEach(function (m) {
+    for (var i = 0; i < 40; i++) {
+      var q = L.makeQuiz(m, all, rng, "face2name");
+      ok(q.choices.length === 3 && q.choices[q.answer] === m.name, "3 択・正解の位置");
+      ok(q.choices.every(function (c) { return style[c] === style[m.name]; }), m.name + " の選択肢に書き方のちがう名前: " + q.choices.join("/"));
+    }
+  });
+});
 t("クイズ：正解は 1 つ・選択肢は 3 つで重ならない・対象外の人は出ない", function () {
   var rng = L.rng(4), bad = MEMBERS.filter(function (m) { return m.inGame === false; }).map(function (m) { return m.name; });
   L.gameMembers(MEMBERS).filter(function (m) { return m.type === "player" || m.type === "crew"; }).forEach(function (m) {

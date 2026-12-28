@@ -32,6 +32,7 @@
         <button class="btn btn-sub sound-toggle" data-act="sound-toggle">🔊 サウンド ON</button>
         <button class="btn btn-sub" data-act="go-home">メニュー</button>
       </div>
+      <button class="btn btn-sub title-portal" data-act="go-portal">‹ ゲーム選択へ</button>
     </div>
   </section>
 
@@ -45,10 +46,10 @@
     <div class="scroll home-body">
       <button class="btn btn-main btn-xl home-play" data-act="play">プレイ</button>
       <div class="home-grid">
-        <button class="btn btn-tile" data-act="go-cards"><span class="tile-ico">🃏</span>カード<small id="home-card-count"></small></button>
-        <button class="btn btn-tile" data-act="go-records"><span class="tile-ico">🏆</span>記録<small id="home-best"></small></button>
+        <button class="btn btn-tile" data-act="go-records"><span class="tile-ico">🏆</span>今日のランキング<small id="home-best"></small></button>
         <button class="btn btn-tile" data-act="go-howto"><span class="tile-ico">❓</span>遊び方</button>
         <button class="btn btn-tile" data-act="go-settings"><span class="tile-ico">⚙️</span>設定</button>
+        <button class="btn btn-tile" data-act="go-portal"><span class="tile-ico">🎮</span>ゲーム選択へ</button>
       </div>
       <div id="home-game"></div>
     </div>
@@ -91,7 +92,7 @@
   <!-- 試合 -->
   <section class="screen" id="scr-game">
     <div class="arena"></div>
-    <!-- 上段：電光スコアボード（左＝残り時間、中央＝スコア、右＝自己ベスト） -->
+    <!-- 上段：電光スコアボード（左＝残り時間、中央＝スコア、右＝今日の最高記録） -->
     <div class="sb-wrap"><div class="sb" id="sb">
       <button class="sb-pause" data-act="pause" aria-label="一時停止"><i></i></button>
       <div class="sb-side sb-time">
@@ -103,8 +104,8 @@
         <div class="sb-led" id="score-box" role="img" aria-label="スコア 0"><canvas id="score-led"></canvas></div>
       </div>
       <div class="sb-side sb-best">
-        <small class="sb-tag"><span>BEST</span><span class="rec">NEW RECORD</span></small>
-        <div class="sb-led" id="best-box" role="img" aria-label="自己ベスト なし"><canvas id="best-led"></canvas></div>
+        <small class="sb-tag"><span>今日の最高</span><span class="rec">NEW RECORD</span></small>
+        <div class="sb-led" id="best-box" role="img" aria-label="今日の最高記録 なし"><canvas id="best-led"></canvas></div>
       </div>
     </div></div>
     <div class="board-area" id="board-area">
@@ -134,24 +135,15 @@
     <div class="scroll result-body" id="result-body"></div>
     <footer class="foot two">
       <button class="btn btn-sub btn-lg" data-act="go-home">ホーム</button>
-      <button class="btn btn-main btn-lg" data-act="play">もう一度</button>
+      <button class="btn btn-main btn-lg" data-act="play">次の挑戦者</button>
     </footer>
-  </section>
-
-  <!-- カード -->
-  <section class="screen" id="scr-cards">
-    <header class="bar">
-      <button class="icon-btn" data-act="go-home" aria-label="戻る">‹</button>
-      <div class="bar-title">カード <span id="cards-count"></span></div>
-    </header>
-    <div class="scroll"><div class="card-grid" id="card-grid"></div></div>
   </section>
 
   <!-- きろく -->
   <section class="screen" id="scr-records">
     <header class="bar">
       <button class="icon-btn" data-act="go-home" aria-label="戻る">‹</button>
-      <div class="bar-title">記録</div>
+      <div class="bar-title">今日のランキング</div>
     </header>
     <div class="scroll records-body" id="records-body"></div>
   </section>
@@ -168,8 +160,8 @@
       <label class="setting"><span>動きを減らす</span><input type="checkbox" id="set-reduce"><i class="switch"></i></label>
       <label class="setting"><span>フリッパーを左右べつべつに動かす<small>画面の左半分で左、右半分で右</small></span><input type="checkbox" id="set-separate"><i class="switch"></i></label>
       <button class="btn btn-sub btn-lg wide" data-act="go-howto">遊び方を見る</button>
-      <button class="btn btn-danger btn-lg wide" data-act="reset-ask">データを消去</button>
-      <p class="small-note">記録とカードは、この端末のブラウザに保存されます。</p>
+      <button class="btn btn-danger btn-lg wide" data-act="reset-ask">今日の記録を消去</button>
+      <p class="small-note">今日のランキングは、この端末のブラウザに保存されます。日付が変わると、新しいランキングになります。</p>
     </div>
   </section>
 
@@ -193,9 +185,18 @@
   </div>
   <div class="modal" id="modal-confirm" hidden>
     <div class="modal-box">
-      <h2>データを消去しますか？</h2>
-      <p>記録とカードがすべて消去されます。この操作は取り消せません。</p>
+      <h2>今日の記録を消去しますか？</h2>
+      <p>今日のランキングがすべて消去されます。この操作は取り消せません。</p>
       <button class="btn btn-danger btn-lg wide" data-act="reset-do">消去する</button>
+      <button class="btn btn-sub btn-lg wide" data-act="modal-close">キャンセル</button>
+    </div>
+  </div>
+  <div class="modal" id="modal-name" hidden>
+    <div class="modal-box">
+      <h2>挑戦者の名前</h2>
+      <p>今日のランキングに出る名前です。<br>空のままでも始められます。</p>
+      <input class="name-input" id="name-input" type="text" maxlength="10" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="挑戦者の名前">
+      <button class="btn btn-main btn-lg wide" data-act="name-ok">スタート</button>
       <button class="btn btn-sub btn-lg wide" data-act="modal-close">キャンセル</button>
     </div>
   </div>
@@ -232,6 +233,7 @@
 <script src="js/physics.js"></script>
 <script src="js/match.js"></script>
 <script src="js/ballfx.js"></script>
+<script src="js/countdown.js"></script>
 <script src="js/game.js"></script>
 <script src="js/app.js"></script>
 </body>

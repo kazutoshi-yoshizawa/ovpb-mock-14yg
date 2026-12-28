@@ -270,6 +270,8 @@
    * kind: "face2name"（写真→名前）/ "name2number"（名前→背番号）/ "role"（写真と名前→役職）
    * 返り値 { kind, member, question, choices:[文字], answer: index }
    */
+  /** 名前の書き方：カタカナ（と「・」や空白）だけなら "kana"、それ以外（漢字まじり・英字）は "other"。クイズの選択肢をそろえるのに使う */
+  L.nameStyle = function (m) { return /^[\u30A0-\u30FF\s]+$/.test(m.name || "") ? "kana" : "other"; };
   L.makeQuiz = function (member, members, rng, kind) {
     var pool, label, question;
     if (!kind) {
@@ -287,12 +289,16 @@
     } else if (member.type === "player" || member.type === "crew") {
       // 選手はほかの選手、クルーはほかのクルーの名前から
       pool = members.filter(function (m) { return m.id !== member.id && m.type === member.type; });
+      // 写真の人と名前の書き方（カタカナだけ／漢字まじり）が同じ人だけを並べる。名前の書き方だけで答えが分かってしまわないように（2026-12-28）
+      var alike = pool.filter(function (m) { return L.nameStyle(m) === L.nameStyle(member); });
+      if (alike.length >= 2) pool = alike;
       label = function (m) { return m.name; };
       question = "この人はだれ？";
     } else {
       // ヘッドコーチ・バルト：おたがいの名前を先に、足りない分は選手の名前から（クルーの英字名は混ぜない）
       var others = members.filter(function (m) { return m.id !== member.id && m.type !== "player" && m.type !== "crew"; });
       var players = L.shuffleArray(members.filter(function (m) { return m.type === "player"; }), rng);
+      players = players.filter(function (m) { return L.nameStyle(m) === L.nameStyle(member); }).concat(players.filter(function (m) { return L.nameStyle(m) !== L.nameStyle(member); }));   // 名前の書き方が同じ選手を先に
       pool = others.concat(players);
       label = function (m) { return m.name; };
       question = "この人はだれ？";

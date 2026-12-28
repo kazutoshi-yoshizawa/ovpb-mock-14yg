@@ -8,8 +8,20 @@
   var TRIVIA = window.TRIVIA || {};
   var TEAM = window.CREW_TEAM_NAME || "";
   var SCHEDULE = window.SCHEDULE || { games: [] };
+  // 来場への導線（チケット情報のリンク・来場クーポン・次のホームゲーム）。会場で遊ぶ版ではいったん外す（2026-12-28）。true にすると戻る
+  var VISIT = false;
+  // 挑戦者の名前の入力。いったん出さない（2026-12-28）。ランキングには「挑戦者 1」「挑戦者 2」…（その日の何人目か）と出る。true にすると、プレイの前に名前を入れる枠が出る
+  var ASK_NAME = false;
   var COUPON_SCORE = 40000;
   var DEBUG = /[?&]debug=1/.test(location.search);
+  /* ゲーム選択ポータル（3 作を 1 つの URL にまとめた版・2026-12-28）から来たか。ポータルは「?portal=1」を付けて開く。
+   * 来たときだけ「ゲーム選択へ」のボタンを出し、入口の画面（タップしてスタート）を飛ばしてタイトルから始める（音は最初の操作から）。
+   * このゲームだけを単独の URL で開いたときは、今までどおり */
+  var PORTAL = false;
+  try {
+    if (/[?&]portal=1/.test(location.search)) sessionStorage.setItem("ov_portal", "1");
+    PORTAL = sessionStorage.getItem("ov_portal") === "1";
+  } catch (e) { PORTAL = /[?&]portal=1/.test(location.search); }
   var rng = L.rng();
   var current = null, match = null, afterHowto = null;
   var entered = false;   // 入口の画面（タップしてスタート）を通ったか。起動につき 1 回だけ
@@ -31,7 +43,6 @@
     if (name === "howto" && byId[L.HC_ID]) { var hf = $("howto-hc-face"); hf.innerHTML = ""; hf.appendChild(goldRing(Faces.avatar(byId[L.HC_ID], "62px"))); }
     if (name === "howto" && byId.p13) { var pf = $("howto-post-face"); pf.innerHTML = ""; pf.appendChild(Faces.avatar(byId.p13, "62px", "#ED6D00")); pf.insertAdjacentHTML("beforeend", "<b>#13</b>"); }
     if (name === "home") renderHome();
-    if (name === "cards") renderCards();
     if (name === "records") renderRecords();
     if (name === "settings") renderSettings();
     if (name === "game") G.resize();
@@ -98,7 +109,7 @@
     return games[games.length - 1] || null;
   }
   function gameCard(title) {
-    var g = nextGame();
+    var g = VISIT ? nextGame() : null;
     if (!g) return "";
     var d = new Date(g.date + "T00:00:00");
     return "<div class='next-game'>" +
@@ -112,31 +123,34 @@
   }
 
   /* ---------- ホーム ---------- */
-  function metCount() { return MEMBERS.filter(function (m) { return S.card(m.id).met; }).length; }
   function renderHome() {
-    $("home-card-count").textContent = metCount() + " / " + MEMBERS.length;
-    $("home-best").textContent = S.data.stats.best ? "ベスト " + S.data.stats.best.toLocaleString() : "";
+    var n = S.day().top.length;
+    $("home-best").textContent = n ? "今日 " + n + "人が挑戦" : "";
     $("home-game").innerHTML = gameCard();
   }
 
   /* ---------- 試合の準備（ティップオフ） ---------- */
-  function startMatch() {
+  /** プレイ：遊び方（初回）→ 挑戦者の名前 → 出場メンバー紹介 */
+  function beginPlay() {
     if (!S.data.seenHowto) { afterHowto = "play"; show("howto"); return; }
+    if (!ASK_NAME) { startMatch(""); return; }
+    var inp = $("name-input");
+    inp.value = ""; inp.placeholder = "挑戦者 " + (S.day().seq + 1);
+    $("modal-name").hidden = false;
+  }
+  function startMatch(name) {
     var court = L.pickFive(MEMBERS, S.data.appear, rng), crew = L.pickCrew(MEMBERS, S.data.appear, rng);
     var forced = DEBUG && (location.search.match(/[?&]lineup=([^&]+)/) || [])[1];
     if (forced) {   // ?debug=1&lineup=p2,p1,p44,p3,p16（PG・SG・SF・PF・C の順。確かめ用）
       var picked = decodeURIComponent(forced).split(",").map(function (id) { return byId[id]; }).filter(function (m) { return m && m.type === "player"; });
       if (picked.length === 5) court = picked;
     }
-    match = { court: court.slice(), crew: crew, played: court.slice(), newCards: [], quizExp: {}, quizCorrect: false };
-    court.concat(crew).forEach(function (m) { S.data.appear[m.id] = (S.data.appear[m.id] || 0) + 1; meet(m); });
-    meet(byId[L.HC_ID]); meet(byId[L.BALTO_ID]);          // ヘッドコーチとバルトは毎試合いる
+    match = { name: name || "", court: court.slice(), crew: crew, played: court.slice(), quizCorrect: false };
+    court.concat(crew).forEach(function (m) { S.data.appear[m.id] = (S.data.appear[m.id] || 0) + 1; });   // 次の試合で、まだ出ていない人を優先するため
     S.save();
     renderTipoff();
     show("tipoff");
   }
-  /** はじめて出た人のカードを手に入れる。手に入れたら true */
-  function meet(m) { var c = S.card(m.id); if (c.met) return false; c.met = true; match.newCards.push(m.id); return true; }
   function kanaOf(m) { return m.kana && m.kana !== m.name ? m.kana : ""; }
   function memberLine(m) { return G.nameHtml(m); }
   function memberSub(m) {
@@ -164,7 +178,6 @@
       triviaHtml(m, triviaWhich));
     return el;
   }
-  function newBadge(m) { return match.newCards.indexOf(m.id) >= 0 ? "<div class='new-badge'>NEW<br><small>カード獲得</small></div>" : ""; }
   function renderTipoff() {
     var list = $("tipoff-list"), hc = byId[L.HC_ID];
     list.innerHTML = "<div class='tip-label'>スターティングファイブ</div>";
@@ -172,40 +185,39 @@
       var pos = L.POSITIONS[i], row = document.createElement("div");
       row.className = "intro-row"; row.style.animationDelay = (i * 0.2) + "s";
       row.appendChild(Faces.avatar(m, "64px", "#ED6D00"));
-      row.insertAdjacentHTML("beforeend", "<div class='intro-text'><div class='kana'>" + esc(kanaOf(m)) + "</div><div class='name'>" + memberLine(m) + "</div><div class='sub'><b class='pos'>" + pos + "</b>" + L.POS_NAMES[pos] + "</div></div>" + newBadge(m));
+      row.insertAdjacentHTML("beforeend", "<div class='intro-text'><div class='kana'>" + esc(kanaOf(m)) + "</div><div class='name'>" + memberLine(m) + "</div><div class='sub'><b class='pos'>" + pos + "</b>" + L.POS_NAMES[pos] + "</div></div>");
       list.appendChild(row);
     });
     var sp = document.createElement("div"); sp.className = "intro-row sp-row"; sp.style.animationDelay = "1s";
     sp.appendChild(goldRing(Faces.avatar(hc, "64px")));
-    sp.insertAdjacentHTML("beforeend", "<div class='intro-text'><div class='sp-role'>ヘッドコーチ</div><div class='name'>" + memberLine(hc) + "</div></div>" + newBadge(hc) + "<div class='sp-desc'>金色の的。当てるほど、その後の得点アップ</div>");
+    sp.insertAdjacentHTML("beforeend", "<div class='intro-text'><div class='sp-role'>ヘッドコーチ</div><div class='name'>" + memberLine(hc) + "</div></div><div class='sp-desc'>金色の的。当てるほど、その後の得点アップ</div>");
     list.appendChild(sp);
     list.insertAdjacentHTML("beforeend", "<div class='tip-label'>応援レーン　" + esc(TEAM) + "</div>");
     var cr = document.createElement("div"); cr.className = "crew-row"; cr.style.animationDelay = "1.2s";
     match.crew.concat([byId[L.BALTO_ID]]).forEach(function (m) {
       var d = document.createElement("div"); d.className = "crew-one";
       d.appendChild(Faces.avatar(m, "56px", m.type === "mascot" ? "#ED6D00" : "#8E8E96"));
-      d.insertAdjacentHTML("beforeend", "<b>" + esc(m.name) + "</b><small>" + (m.type === "mascot" ? "お助け役" : "応援") + "</small>" + (match.newCards.indexOf(m.id) >= 0 ? "<em>NEW</em>" : ""));
+      d.insertAdjacentHTML("beforeend", "<b>" + esc(m.name) + "</b><small>" + (m.type === "mascot" ? "お助け役" : "応援") + "</small>");
       cr.appendChild(d);
     });
     list.appendChild(cr);
-    if (match.newCards.length) setTimeout(function () { Sound.play("card"); }, 600);
   }
 
-  /* ---------- 自己ベストとの比較（ハーフタイム・結果・記録） ---------- */
+  /* ---------- 今日の最高記録との比較（ハーフタイム・結果・ランキング） ---------- */
   function num(n) { return Math.round(n).toLocaleString(); }
   function signed(n) { return (n > 0 ? "+" : n < 0 ? "−" : "±") + num(Math.abs(n)); }
   /** ハーフタイムの 1 行 */
   function halfVsHtml() {
     var best = G.best.score, tl = G.best.timeline, now = G.score();
-    if (!best) return "<div class='half-vs'>最初の記録を作ろう</div>";
+    if (!best) return "<div class='half-vs'>今日の最初の記録を作ろう</div>";
     if (L.validTimeline(tl, best)) {
       var ref = tl[L.TIMELINE_LEN / 2 - 1], d = now - ref;
-      var word = now > best ? "もう自己ベストを更新中！" : d > 0 ? "このまま自己ベスト更新へ！" : d < 0 ? "後半で逆転しよう" : "まったくの互角！";
+      var word = now > best ? "もう今日の最高記録を更新中！" : d > 0 ? "このまま今日の最高記録へ！" : d < 0 ? "後半で逆転しよう" : "まったくの互角！";
       return "<div class='half-vs " + (d > 0 ? "lead" : "") + "'><div class='hv-row'><span>前半 <b>" + num(now) + "</b>点</span><em>" + signed(d) + "</em></div>" +
-        "<div class='hv-ref'>自己ベストのときの前半 " + num(ref) + "点</div><div class='hv-word'>" + word + "</div></div>";
+        "<div class='hv-ref'>今日の最高記録のときの前半 " + num(ref) + "点</div><div class='hv-word'>" + word + "</div></div>";
     }
-    return now > best ? "<div class='half-vs lead'>自己ベストを <b>+" + num(now - best) + "</b> 更新中！</div>"
-      : "<div class='half-vs'>自己ベストまであと <b>" + num(best - now) + "</b>点</div>";
+    return now > best ? "<div class='half-vs lead'>今日の最高記録を <b>+" + num(now - best) + "</b> 更新中！</div>"
+      : "<div class='half-vs'>今日の最高記録まであと <b>" + num(best - now) + "</b>点</div>";
   }
   /** 得点の進み方の折れ線。lines：[{ tl, cls, label }]（後のものほど手前）。tl が無く best があれば、まっすぐな目安の線 */
   function timelineChart(lines) {
@@ -280,11 +292,9 @@
     if (ok) {
       chosen.classList.add("right", "glow");
       match.quizCorrect = true;
-      match.quizExp[m.id] = (match.quizExp[m.id] || 0) + 10;
       var before = G.score();
       G.addScore(L.QUIZ_BONUS);   // HC の倍率は掛けない
-      fb.insertAdjacentHTML("beforeend", "<div class='fb-line'>ボーナス <span class='bonus'>+<span id='bonus-num'>0</span></span></div>" +
-        "<small>" + esc(m.name) + " のカードに経験値 +10</small>");
+      fb.insertAdjacentHTML("beforeend", "<div class='fb-line'>ボーナス <span class='bonus'>+<span id='bonus-num'>0</span></span></div>");
       Sound.play("correct"); vib([40, 60, 40, 60, 80]);
       if (window.FX && !red) FX.rain(170, { spread: 1500, life: 3600, fill: 0.35 });
       else domConfetti(30);
@@ -371,7 +381,7 @@
     body.innerHTML = "<div class='subs-title'>メンバーチェンジ</div>";
     subs.forEach(function (s, i) {
       S.data.appear[s.in.id] = (S.data.appear[s.in.id] || 0) + 1;
-      var isNew = meet(s.in), pos = L.POSITIONS[s.slot];
+      var pos = L.POSITIONS[s.slot];
       match.played.push(s.in);
       var row = document.createElement("div");
       row.className = "sub-row"; row.style.animationDelay = (i * 0.3) + "s";
@@ -381,7 +391,7 @@
       var arrow = document.createElement("div"); arrow.className = "sub-arrow"; arrow.textContent = "→";
       var inn = document.createElement("div"); inn.className = "sub-side in";
       inn.appendChild(Faces.avatar(s.in, "64px", "#ED6D00"));
-      inn.insertAdjacentHTML("beforeend", "<div class='sub-tag'>IN　" + pos + (isNew ? "・NEW" : "") + "</div><div class='kana'>" + esc(kanaOf(s.in)) + "</div><div class='sub-name'>" + memberLine(s.in) + "</div>");
+      inn.insertAdjacentHTML("beforeend", "<div class='sub-tag'>IN　" + pos + "</div><div class='kana'>" + esc(kanaOf(s.in)) + "</div><div class='sub-name'>" + memberLine(s.in) + "</div>");
       row.appendChild(out); row.appendChild(arrow); row.appendChild(inn);
       body.appendChild(row);
     });
@@ -403,80 +413,50 @@
   function finishMatch() {
     var res = G.result();
     G.stop();
-    var d = S.data, st = d.stats;
-    var prevBest = st.best || 0, isRecord = res.score > prevBest;
-    if (isRecord) d.bestTimeline = res.timeline;
-    st.plays++; st.best = Math.max(prevBest, res.score);
-    var c = res.counts;
-    st.maxHits = Math.max(st.maxHits, res.hits); st.maxShots = Math.max(st.maxShots, res.shots); st.maxPass = Math.max(st.maxPass, c.maxPass);
-    st.maxFive = Math.max(st.maxFive, c.allfive); st.maxThree = Math.max(st.maxThree, c.three); st.maxHc = Math.max(st.maxHc, res.hc);
-    st.dunks += c.dunk; st.fasts += c.fast; st.cheers += c.cheer; st.boosts += c.boost;
-    if (res.mvp) d.mvp[res.mvp.id] = (d.mvp[res.mvp.id] || 0) + 1;
-    if (match.quizCorrect) st.quizCorrect++;
-    var now = new Date();
-    d.top.push({ score: res.score, date: now.getFullYear() + "/" + (now.getMonth() + 1) + "/" + now.getDate() });
-    d.top.sort(function (a, b) { return b.score - a.score; });
-    // 今回の順位：自分より高い記録の数＋1（同点は同じ順位）。10 位より下は「ランク外」
-    var rank = d.top.filter(function (t) { return t.score > res.score; }).length + 1;
-    d.top = d.top.slice(0, 10);
-    // 経験値
-    var gains = [], seen = {};
-    match.played.concat([byId[L.HC_ID]], match.crew, [byId[L.BALTO_ID]]).forEach(function (m) {
-      if (seen[m.id]) return; seen[m.id] = true;
-      var c = S.card(m.id);
-      var before = L.levelFromExp(c.exp);
-      var add = (res.expGain[m.id] || 0) + (match.quizExp[m.id] || 0);
-      c.exp += add;
-      var after = L.levelFromExp(c.exp);
-      gains.push({ m: m, add: add, lv: after, up: after > before, isNew: match.newCards.indexOf(m.id) >= 0 });
-    });
-    // 称号
-    var titles = L.evalTitles(d, MEMBERS);
-    var newTitles = titles.filter(function (t) { return d.titles.indexOf(t) < 0; });
-    d.titles = titles;
-    S.save();
+    // 今日の記録に足す。順位は自分より高い記録の数＋1（同点は同じ順位）
+    var r = S.addScore(res.score, match.name, res.timeline);
+    var isRecord = res.score > r.prevBest;
     // MVP＝いちばん多く当たった選手（1 回も当たっていないときは出さない）
     var mvp = res.mvp && byId[res.mvp.id], mvpN = res.mvp ? res.mvp.n : 0;
-    renderResult(res, { isRecord: isRecord, prevBest: prevBest, rank: rank, plays: st.plays, top: d.top, gains: gains, newTitles: newTitles, mvp: mvp, mvpN: mvpN });
+    renderResult(res, { isRecord: isRecord, prevBest: r.prevBest, rank: r.rank, total: r.total, top: S.day().top, me: r.entry, mvp: mvp, mvpN: mvpN });
     show("result");
-    if (!isRecord) domConfetti(30);   // 更新したときは、得点が自己ベストの線を越えた瞬間に（revealScore）
+    if (!isRecord) domConfetti(30);   // 更新したときは、得点が今日の最高記録の線を越えた瞬間に（revealScore）
   }
 
-  /** 今回の順位の 1 行（ファーストビュー用）。上位 10 件の中の順位。10 位より下は「ランク外」 */
-  function rankHeadHtml(score, info) {
-    var top = info.top, rank = info.rank, inTop = rank <= top.length && rank <= 10;
-    if (inTop) return "<div class='rank-head" + (rank === 1 ? " first" : "") + "'><small>今回の順位</small><span><b>" + rank + "</b>位</span><small>これまでの " + info.plays + " 回の中で</small></div>";
-    var last = top[top.length - 1];
-    return "<div class='rank-head out'><small>今回の順位</small><span>ランク外</span><small>10位まであと <b>" + num(last.score - score + 1) + "</b>点</small></div>";
+  /** 今日の順位の 1 行（1 画面目） */
+  function rankHeadHtml(info) {
+    return "<div class='rank-head" + (info.rank === 1 ? " first" : "") + "'><small>今日の順位</small><span><b>" + info.rank + "</b>位</span><small>今日の " + info.total + "人の中で</small></div>";
   }
-  /** これまでの記録の表（下のほう）。上位 5 件と、今回の行を並べる */
+  /** 今日のランキングの 1 行 */
+  function rankRow(t, rank, me) { return "<li" + (me ? " class='me'" : "") + "><span class='rk'>" + rank + "</span><span class='rk-name'>" + esc(t.name) + "</span><b>" + num(t.score) + "</b>" + (me ? "<small>今回</small>" : "") + "</li>"; }
+  function rankOf(top, t) { return top.filter(function (x) { return x.score > t.score; }).length + 1; }
+  /** 今日のランキングの表（結果の下のほう）。上位 5 件と、今回の行を並べる */
   function rankListHtml(info) {
-    var top = info.top, rank = info.rank, inTop = rank <= top.length && rank <= 10, h = "<div class='rank-box'><ol class='top-list rank-list'>";
-    function row(i, me) { return "<li" + (me ? " class='me'" : "") + "><span class='rk'>" + (i + 1) + "</span><b>" + num(top[i].score) + "</b><small>" + (me ? "今回" : esc(top[i].date)) + "</small></li>"; }
-    for (var i = 0; i < Math.min(5, top.length); i++) h += row(i, inTop && i === rank - 1);
-    if (inTop && rank > 5) h += (rank > 6 ? "<li class='gap'>…</li>" : "") + row(rank - 1, true);
+    var top = info.top, at = top.indexOf(info.me), h = "<div class='rank-box'><ol class='top-list rank-list'>";
+    for (var i = 0; i < Math.min(5, top.length); i++) h += rankRow(top[i], rankOf(top, top[i]), i === at);
+    if (at >= 5) h += (at > 5 ? "<li class='gap'>…</li>" : "") + rankRow(top[at], info.rank, true);
     return h + "</ol></div>";
   }
 
   function renderResult(res, info) {
     var body = $("result-body"), m = info.mvp;
-    var h = "<div class='res-head'>試合終了</div>";
+    var h = "<div class='res-head'>試合終了<small>" + esc(info.me.name) + "</small></div>";
     h += "<div class='res-score' id='res-score'><small>スコア</small><b id='res-score-num'>0</b></div>";
     var pb = info.prevBest, top = Math.max(res.score, pb, 1), first = info.isRecord && !pb;
-    if (pb) {   // どこまで届いたかのバー。縦線＝自己ベスト
+    if (pb) {   // どこまで届いたかのバー。縦線＝今日の最高記録（今回の前まで）
       var mark = pb / top * 100;
       h += "<div class='res-race'><div class='rr-bar'><i id='rr-fill'></i><i id='rr-over' style='left:" + mark + "%'></i></div>" +
-        "<div class='rr-best' style='left:" + mark + "%'></div><div class='rr-label" + (mark < 25 ? " l" : mark > 75 ? " r" : "") + "' style='left:" + mark + "%'>自己ベスト " + num(pb) + "</div></div>";
+        "<div class='rr-best' style='left:" + mark + "%'></div><div class='rr-label" + (mark < 25 ? " l" : mark > 75 ? " r" : "") + "' style='left:" + mark + "%'>今日の最高 " + num(pb) + "</div></div>";
     }
     if (info.isRecord) {
-      h += "<div class='new-record wait' id='new-record'><div class='nr-balto' id='nr-balto'></div><div class='nr-text'>" + (first ? "初記録！<small>この記録が、次の目標になります</small>" : "NEW RECORD!<small>自己ベスト更新</small>") + "</div></div>";
-      if (pb) h += "<div class='res-best up wait' id='res-verdict'>自己ベスト " + num(pb) + " → <b>" + num(res.score) + "</b>（+" + num(res.score - pb) + "）</div>";
+      h += "<div class='new-record wait' id='new-record'><div class='nr-balto' id='nr-balto'></div><div class='nr-text'>" + (first ? "今日の初記録！<small>この記録が、次の挑戦者の目標になります</small>" : "NEW RECORD!<small>今日の最高記録を更新</small>") + "</div></div>";
+      if (pb) h += "<div class='res-best up wait' id='res-verdict'>今日の最高記録 " + num(pb) + " → <b>" + num(res.score) + "</b>（+" + num(res.score - pb) + "）</div>";
     } else if (pb) {
-      h += "<div class='res-best wait' id='res-verdict'>" + (res.score === pb ? "自己ベストに並びました！" : "自己ベストまであと <b>" + num(pb - res.score) + "</b>") + "</div>";
+      h += "<div class='res-best wait' id='res-verdict'>" + (res.score === pb ? "今日の最高記録に並びました！" : "今日の最高記録まであと <b>" + num(pb - res.score) + "</b>") + "</div>";
     }
-    // 1 画面目：スコア → 自己ベストまで → 今回の順位 → 来場クーポン → 本日の MVP
-    h += rankHeadHtml(res.score, info);
-    if (res.score >= COUPON_SCORE) {
+    // 1 画面目：スコア → 今日の最高記録まで → 今日の順位 → 本日の MVP
+    h += rankHeadHtml(info);
+    if (!VISIT) { /* 来場クーポンは出さない */ } else if (res.score >= COUPON_SCORE) {
       h += "<button class='btn btn-gold btn-lg wide' data-act='coupon'>🎟 来場クーポンを受け取る</button>";
     } else {
       h += "<div class='coupon-hint'>🎟 来場クーポンまで あと <b>" + (COUPON_SCORE - res.score).toLocaleString() + "</b> 点<small>（" + COUPON_SCORE.toLocaleString() + "点以上）</small></div>";
@@ -491,19 +471,12 @@
         (hasT && TRIVIA[m.id].length > 1 ? "<div class='mvp-more'>タップでほかのプチ情報 ›</div>" : "") + "</div>";
       match.mvp = m;
     }
-    h += "<div class='res-sec'>これまでの記録</div>" + rankListHtml(info);
+    h += "<div class='res-sec'>今日のランキング</div>" + rankListHtml(info);
     var c = res.counts;
     h += "<div class='res-stats'><div><small>ヒット</small><b>" + res.hits + "</b></div><div><small>シュート</small><b>" + res.shots + "</b></div><div><small>最長パス</small><b>" + c.maxPass + "</b></div></div>" +
       "<div class='shot-line'><span>2P <b>" + c.two + "</b></span><span>3P <b>" + c.three + "</b></span><span>DUNK <b>" + c.dunk + "</b></span><span>クイズ <b>" + (match.quizCorrect ? "正解" : "−") + "</b></span></div>";
     if (byId[L.HC_ID]) h += "<div class='res-hc'><span id='res-hc-face'></span>HC の作戦　<b>×" + L.hcStep(res.hc).mult.toFixed(1) + "</b>（" + res.hc + " 回ヒット）</div>";
-    // 「獲得した経験値」の欄は、いったん出さない（2026-12-24。経験値そのものは今までどおり入る）
-    if (info.newTitles.length) {
-      h += "<div class='res-sec'>称号を獲得</div><div class='title-badges'>" + info.newTitles.map(function (id) {
-        var t = L.TITLES.filter(function (x) { return x.id === id; })[0];
-        return "<div class='badge got'><b>🏅 " + esc(t.name) + "</b><small>" + esc(t.desc) + "</small></div>";
-      }).join("") + "</div>";
-    }
-    if (m) {
+    if (m && VISIT) {
       var who = m.type === "player" ? esc(m.name) + " 選手" : m.type === "mascot" ? esc(m.name) :
         m.type === "crew" ? esc(TEAM) + " の " + esc(m.name) + " さん" : esc(m.name) + " さん";
       h += "<div class='go-stadium'>本日の MVP<br><b>" + who + "</b> に<br>会場で会いに行こう！</div>";
@@ -517,7 +490,7 @@
     revealScore(res.score, info);
     match.lastScore = res.score;
   }
-  /** 得点のカウントアップ。バーが自己ベストの線を越えた瞬間に「NEW RECORD!」、届かなければ最後に「あと ○○○」 */
+  /** 得点のカウントアップ。バーが今日の最高記録の線を越えた瞬間に「NEW RECORD!」、届かなければ最後に「あと ○○○」 */
   function revealScore(to, info) {
     var el = $("res-score-num"), fill = $("rr-fill"), over = $("rr-over"), rec = $("new-record"), verdict = $("res-verdict");
     var pb = info.prevBest, top = Math.max(to, pb, 1), crossed = false;
@@ -528,6 +501,7 @@
     function cross() {
       crossed = true;
       rec.classList.remove("wait"); $("res-score").classList.add("over");
+      if (pb) $("res-score").classList.add("rainbow");   // 今日の最高記録を更新：スコアを虹色に（その日の最初の記録では出さない。試合中と同じ）
       if (current !== "result") return;
       Sound.play("record"); vib([40, 40, 80]); domConfetti(80);
     }
@@ -573,88 +547,13 @@
       "<div class='sample-note'>※ これは見本です。実際にはご利用いただけません。</div></div>" + gameCard();
   }
 
-  /* ---------- カード ---------- */
-  function stars(lv) { var s = ""; for (var i = 1; i <= 5; i++) s += i <= lv ? "★" : "☆"; return s; }
-  function renderCards() {
-    var grid = $("card-grid");
-    grid.innerHTML = "";
-    var n = metCount();
-    $("cards-count").textContent = n + " / " + MEMBERS.length + (n === MEMBERS.length ? " コンプリート！" : "");
-    MEMBERS.forEach(function (m) {
-      var c = S.card(m.id), lv = c.met ? L.levelFromExp(c.exp) : 0;
-      var el = document.createElement("button");
-      el.className = "card-mini lv" + lv + (c.met ? "" : " locked");
-      if (c.met) {
-        el.appendChild(Faces.avatar(m, "100%"));
-        el.insertAdjacentHTML("beforeend", "<div class='cm-name'>" + (m.type === "player" ? "<span class='num'>#" + m.number + "</span><br>" : "<span class='role'>" + esc(L.shortRole(m)) + "</span><br>") + esc(m.name) + "</div><div class='cm-stars'>" + stars(lv) + "</div>");
-        el.addEventListener("click", function () { openCard(m); });
-      } else {
-        el.innerHTML = "<div class='avatar avatar-q'>？</div><div class='cm-name'>未獲得</div>";
-        el.disabled = true;
-      }
-      grid.appendChild(el);
-    });
-  }
-  function openCard(m) {
-    var c = S.card(m.id), lv = L.levelFromExp(c.exp), nx = L.nextLevelExp(c.exp);
-    var wrap = $("card-big");
-    wrap.innerHTML = "";
-    var card = document.createElement("div");
-    card.className = "card-big lv" + lv;
-    var front = document.createElement("div"); front.className = "cb-face cb-front";
-    front.appendChild(Faces.photoBox(m));
-    var prevExp = L.LEVEL_EXP[lv - 1] || 0;
-    var ratio = nx ? (c.exp - prevExp) / (nx - prevExp) : 1;
-    front.insertAdjacentHTML("beforeend",
-      "<div class='cb-info'><div class='kana'>" + esc(kanaOf(m)) + "</div><div class='cb-name'>" + memberLine(m) + "</div>" +
-      "<div class='sub'>" + (m.type === "player" ? "" : esc(m.role || "")) + "</div>" +
-      "<div class='cb-lv'>Lv" + lv + " <span>" + stars(lv) + "</span></div>" +
-      "<div class='cb-exp'><i style='transform:scaleX(" + Math.min(1, ratio) + ")'></i></div>" +
-      "<div class='cb-next'>" + (nx ? "次のレベルまで あと " + (nx - c.exp) + " EXP" : "レベル MAX") + "</div></div>");
-    var back = document.createElement("div"); back.className = "cb-face cb-back";
-    var p = m.profile || {};
-    function item(label, val, need) {
-      if (val == null || val === "") return "";   // 情報の無い項目は出さない
-      if (lv < need) return "<div class='pf locked'><span>" + label + "</span><b>Lv" + need + " で公開</b></div>";
-      return "<div class='pf'><span>" + label + "</span><b>" + esc(val == null || val === "" ? "−" : val) + "</b></div>";
-    }
-    var bh = "<div class='cb-back-title'>" + esc(m.name) + "</div>";
-    if (m.type === "player") {
-      bh += item("ポジション", m.position, 2) + item("英字名", m.en, 2) +
-        item("身長", p.height, 3) + item("体重", p.weight, 3) + item("生年月日", p.birthday, 3) +
-        item("出身地", p.birthplace, 3) + item("出身校", p.school, 3);
-    } else {
-      bh += item("役職", m.role, 1);
-      if (m.type === "crew") bh += item("チーム", TEAM, 1);
-      else bh += item("英字名", m.en, 2);
-      bh += item(m.type === "mascot" ? "誕生日" : "生年月日", p.birthday, 3) + item("出身地", p.birthplace, 3) + item("出身校", p.school, 3);
-    }
-    bh += triviaHtml(m, "all", "in-card");
-    if (m.photoMissing) bh += "<div class='small-note'>写真準備中</div>";
-    back.innerHTML = bh;
-    card.appendChild(front); card.appendChild(back);
-    wrap.appendChild(card);
-    var row = document.createElement("div"); row.className = "cb-buttons";
-    row.innerHTML = "<button class='btn btn-sub btn-lg' data-act='card-flip'>裏面を見る</button><button class='btn btn-main btn-lg' data-act='modal-close'>閉じる</button>";
-    wrap.appendChild(row);
-    $("modal-card").hidden = false;
-  }
-
-  /* ---------- 記録 ---------- */
+  /* ---------- 今日のランキング（日付が変わると新しくなる） ---------- */
   function renderRecords() {
-    var d = S.data, st = d.stats;
-    var h = "<div class='rec-best'><small>自己ベスト</small><b>" + (st.best || 0).toLocaleString() + "</b><small>点</small></div>";
-    if (st.best && L.validTimeline(d.bestTimeline, st.best)) h += timelineChart([{ tl: d.bestTimeline, cls: "cur", label: "自己ベストの進み方" }]);
-    h += "<div class='res-stats'><div><small>最多ヒット</small><b>" + st.maxHits + "</b></div><div><small>最多シュート</small><b>" + st.maxShots + "</b></div><div><small>最長パス</small><b>" + st.maxPass + "</b></div></div><div class='rec-plays'>プレイ回数 <b>" + st.plays + "</b> 回</div>";
-    h += "<div class='res-sec'>ハイスコア TOP10</div><ol class='top-list'>";
-    if (!d.top.length) h += "<li class='empty'>まだ記録がありません</li>";
-    d.top.forEach(function (t, i) { h += "<li><span class='rk'>" + (i + 1) + "</span><b>" + t.score.toLocaleString() + "</b><small>" + esc(t.date) + "</small></li>"; });
-    h += "</ol><div class='res-sec'>称号（" + L.TITLES.filter(function (t) { return d.titles.indexOf(t.id) >= 0; }).length + " / " + L.TITLES.length + "）</div><div class='title-badges'>";
-    L.TITLES.forEach(function (t) {
-      var got = d.titles.indexOf(t.id) >= 0;
-      h += "<div class='badge " + (got ? "got" : "") + "'><b>" + (got ? "🏅 " : "🔒 ") + esc(t.name) + "</b><small>" + esc(t.desc) + "</small></div>";
-    });
-    h += "</div>";
+    var day = S.day(), top = day.top, best = top.length ? top[0].score : 0, d = new Date();
+    var h = "<div class='rec-best'><small>今日の最高記録</small><b>" + num(best) + "</b><small>点</small></div>";
+    if (best && L.validTimeline(day.timeline, best)) h += timelineChart([{ tl: day.timeline, cls: "cur", label: "今日の最高記録の進み方" }]);
+    h += "<div class='res-sec'>" + (d.getMonth() + 1) + "月" + d.getDate() + "日のランキング<small>" + top.length + "人が挑戦</small></div><ol class='top-list'>" + (top.length ? "" : "<li class='empty'>まだ記録がありません</li>") +
+      top.slice(0, 10).map(function (t) { return rankRow(t, rankOf(top, t), false); }).join("") + "</ol>";
     $("records-body").innerHTML = h;
   }
 
@@ -672,23 +571,24 @@
 
   /* ---------- ボタン ---------- */
   var actions = {
-    "title-play": function () { startMatch(); },
-    "play": function () { startMatch(); },
+    "title-play": function () { beginPlay(); },
+    "play": function () { beginPlay(); },
+    "name-ok": function () { $("modal-name").hidden = true; $("name-input").blur(); startMatch($("name-input").value); },
     "go-home": function () { show("home"); },
-    "go-cards": function () { show("cards"); },
+    "go-portal": function () { if (PORTAL) location.href = "../"; },
     "go-records": function () { show("records"); },
     "go-settings": function () { show("settings"); },
     "go-howto": function () { afterHowto = current === "settings" ? "settings" : "home"; show("howto"); },
     "howto-next": function () {
       S.data.seenHowto = true; S.save();
       var to = afterHowto; afterHowto = null;
-      if (to === "play") startMatch(); else show(to || "home");
+      if (to === "play") { if (ASK_NAME) show("home"); beginPlay(); } else show(to || "home");
     },
     "tipoff-start": function () {
       Sound.newHalf();   // 試合中の曲を頭から
       show("game");
       requestAnimationFrame(function () {
-        G.start({ court: match.court, crew: match.crew, hc: byId[L.HC_ID], balto: byId[L.BALTO_ID], reduce: reduceOn(), separate: !!S.data.settings.separate, best: S.data.stats.best || 0, bestTimeline: S.data.bestTimeline, seed: seedOf() });
+        G.start({ court: match.court, crew: match.crew, hc: byId[L.HC_ID], balto: byId[L.BALTO_ID], reduce: reduceOn(), separate: !!S.data.settings.separate, best: S.dayBest(), bestTimeline: S.day().timeline, seed: seedOf() });
         G.startHalf(1);
       });
     },
@@ -698,11 +598,11 @@
     },
     "pause": function () { pauseGame(); },
     "resume": function () { resumeGame(); },
-    "restart": function () { $("modal-pause").hidden = true; G.stop(); startMatch(); startBgm(); },
+    "restart": function () { $("modal-pause").hidden = true; G.stop(); startMatch(match.name); startBgm(); },
     "quit": function () { $("modal-pause").hidden = true; G.stop(); show("home"); startBgm(); },
     "reset-ask": function () { $("modal-confirm").hidden = false; },
-    "reset-do": function () { S.reset(); applySettings(); $("modal-confirm").hidden = true; toast("データを消去しました"); renderSettings(); },
-    "modal-close": function () { $("modal-confirm").hidden = true; $("modal-card").hidden = true; },
+    "reset-do": function () { S.reset(); applySettings(); $("modal-confirm").hidden = true; toast("今日の記録を消去しました"); renderSettings(); },
+    "modal-close": function () { $("modal-confirm").hidden = true; $("modal-card").hidden = true; $("modal-name").hidden = true; },
     "mvp-more": function () {
       var m = match && match.mvp; if (!m) return;
       var wrap = $("card-big"); wrap.innerHTML = "";
@@ -710,11 +610,6 @@
       wrap.appendChild(card);
       wrap.insertAdjacentHTML("beforeend", "<div class='cb-buttons'><button class='btn btn-main btn-lg' data-act='modal-close'>閉じる</button></div>");
       $("modal-card").hidden = false;
-    },
-    "card-flip": function (el) {
-      var c = document.querySelector(".card-big"); if (!c) return;
-      c.classList.toggle("flipped");
-      if (el) el.textContent = c.classList.contains("flipped") ? "表面を見る" : "裏面を見る";
     },
     "coupon": function () { renderCoupon(); show("coupon"); },
     "back-result": function () { show("result"); }
@@ -726,6 +621,7 @@
     if (fn) { e.preventDefault(); Sound.unlock(); fn(el); }
   });
   $("modal-card").addEventListener("click", function (e) { if (e.target.id === "modal-card") $("modal-card").hidden = true; });
+  $("name-input").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); actions["name-ok"](); } });
 
   /* ---------- ブラウザらしい動きを止める ---------- */
   document.addEventListener("touchmove", function (e) {
@@ -802,7 +698,8 @@
   splash.addEventListener("click", function (e) { if (!e.target.closest("[data-act]")) enter(); });
   function openSplash() { if (!entered) splash.classList.add("ready"); }
   if (S.data.settings.sound) Sound.preload();
-  if (DEBUG && /[?&]nosplash=1/.test(location.search)) enter("silent");   // 確かめ用：飛ばす（音は次の操作から）
+  if (!PORTAL) document.querySelectorAll("[data-act='go-portal']").forEach(function (b) { b.remove(); });
+  if (PORTAL || (DEBUG && /[?&]nosplash=1/.test(location.search))) enter("silent");   // ポータルから・確かめ用：飛ばす（音は次の操作から）
   else if (!S.data.settings.sound) openSplash();
   else Sound.probeAutoplay(300, function (ok) {
     if (!ok) return openSplash();

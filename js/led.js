@@ -5,7 +5,7 @@
   var L = window.Logic;
   var COLORS = {   // hot：粒の中心、on：粒、glow：にじみ
     amber: { hot: "#FFE9B0", on: "#FF9F1C", glow: "255,140,20" },
-    white: { hot: "#FFFFFF", on: "#FFE9D2", glow: "255,150,60" },   // 自己ベストを超えたあとのスコア（白熱した明るさ）
+    white: { hot: "#FFFFFF", on: "#FFFFFF", glow: "255,255,255" },   // 今日の最高記録を超えたあとのスコア。この白に虹の帯を掛け合わせる（board の rb）
     red: { hot: "#FFC9BF", on: "#FF3B30", glow: "255,50,36" }
   };
   var OFF = "#2C2622";   // 消えている粒：パネルより少し明るい暗い茶
@@ -69,17 +69,38 @@
     while (p > 1 && widthAt(text, p, o) > w * k) p--;
     return p;
   }
-  /** 粒の間隔 p で text を描く。mix（0〜1）：amber の上に、明るい white をどれだけ重ねるか */
-  function board(canvas, text, p, o, mix) {
+  /* 虹色の数字（今日の最高記録を超えている間のスコア。2026-12-28）：白い数字の絵に、横に流れる虹の帯を掛け合わせる。
+   * 色は帯がゆっくり横へ動くだけで、明るさは変わらない（点滅させない） */
+  var tintA = null, tintB = null;
+  function sized(c, w, h) { c = c || document.createElement("canvas"); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else c.getContext("2d").clearRect(0, 0, w, h); return c; }
+  /** src（白い数字の絵）を虹色に染めた絵を返す。phase（0〜1）：帯の位置 */
+  function rainbow(src, w, h, phase) {
+    tintB = sized(tintB, w, h);
+    var g = tintB.getContext("2d"), span = Math.max(w, h * 4), x0 = -((phase % 1 + 1) % 1) * span;
+    var gr = g.createLinearGradient(x0, 0, x0 + span * 2, 0);
+    for (var i = 0; i <= 12; i++) gr.addColorStop(i / 12, "hsl(" + (i * 60) % 360 + ",100%,62%)");   // 虹 2 周ぶん（帯が動いても切れ目が出ない）
+    g.globalCompositeOperation = "source-over"; g.drawImage(src, 0, 0);
+    g.globalCompositeOperation = "multiply"; g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "destination-in"; g.drawImage(src, 0, 0);                            // 数字の形だけを残す
+    g.globalCompositeOperation = "source-over";
+    return tintB;
+  }
+  /** 粒の間隔 p で text を描く。mix（0〜1）：amber の上に、明るい white をどれだけ重ねるか。
+   *  rb（0〜1。省くと白のまま）：重ねる分を虹色にする。数字は帯の位置 */
+  function board(canvas, text, p, o, mix, rb) {
     var k = scale(), w = widthAt(text, p, o), h = (2 * o.len + 3 * o.thick + PAD * 2) * p, x = 0, g = canvas.getContext("2d");
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; canvas.style.width = w / k + "px"; canvas.style.height = h / k + "px"; }
     else g.clearRect(0, 0, w, h);
+    var tint = rb != null && mix > 0, tg = null;
+    if (tint) { tintA = sized(tintA, w, h); tg = tintA.getContext("2d"); }
     text.split("").forEach(function (ch) {
       var a = glyph(ch, p, o, "amber");
       if (!(mix >= 1)) g.drawImage(a, x, 0);
-      if (mix > 0) { g.globalAlpha = mix; g.drawImage(glyph(ch, p, o, "white"), x, 0); g.globalAlpha = 1; }
+      if (tint) tg.drawImage(glyph(ch, p, o, "white"), x, 0);
+      else if (mix > 0) { g.globalAlpha = mix; g.drawImage(glyph(ch, p, o, "white"), x, 0); g.globalAlpha = 1; }
       x += a.width - PAD * 2 * p + gapOf(p, o.thick);
     });
+    if (tint) { g.globalAlpha = Math.min(1, mix); g.drawImage(rainbow(tintA, w, h, rb), 0, 0); g.globalAlpha = 1; }
   }
   window.LED = { draw: draw, fit: fit, board: board, clear: function () { glyphs = {}; } };
 })();

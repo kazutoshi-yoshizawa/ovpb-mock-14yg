@@ -516,7 +516,7 @@
     var zm = zoomNow(); G.zoomNow = zm;
     g.setTransform(z * zm, 0, 0, z * zm, T.GOAL.x * (1 - zm) * z, T.GOAL.y * (1 - zm) * z);
     g.drawImage(art.floor, 0, 0, T.W, T.H);
-    drawCountdown(g); drawNote(g); drawHcMult(g, s.hc);
+    drawNote(g); drawHcMult(g, s.hc);   // 残り 3 秒の数字は、台の上に重ねる枠と中抜きの数字に変えた（js/countdown.js）
     // 応援レーン
     T.lanes.forEach(function (ln, i) {
       var on = s.lanes[i] || s.cheer > 0, k = on || fx.lane[i] > 0 ? 1 : 0, w = T.LANE_W / 2 - 4;
@@ -650,7 +650,9 @@
     g.drawImage(cdArt, T.CX - w * z / 2, 366 - h * z / 2, w * z, h * z); g.globalAlpha = 1;
   }
   function updateCountdown() {
-    var n = countNow(); if (n === cdShown) return;
+    var n = countNow();
+    Countdown.update($("board-wrap"), n, G.m ? G.m.time : 0, L.COUNT_FROM * 1000, false, $("fx-layer"));   // 台のふちの赤い枠と、中抜きの数字
+    if (n === cdShown) return;
     cdShown = n; cdAt = G.clock;
     $("hud-time").className = "hud-time" + (n ? " cd" + n : "");
     if (n) Sound.play("countdown", n);
@@ -765,7 +767,7 @@
     var best = G.best.score ? comma(G.best.score) : "---", box = $("best-box");
     LED.clear(); sb.key = timeKey = "";
     LED.board($("best-led"), best, ledFit(box, best, SMALL), SMALL);
-    box.setAttribute("aria-label", "自己ベスト " + (G.best.score ? best : "なし"));
+    box.setAttribute("aria-label", "今日の最高記録 " + (G.best.score ? best : "なし"));
     if (G.m) { updateScore(); updateTime(); }
   }
   /** dt なし：数え上げずに、いまの得点をそのまま出す */
@@ -775,10 +777,12 @@
     sb.val = !dt || G.reduce ? to : sb.val + (to - sb.val) * (1 - Math.exp(-dt / 110));
     if (Math.abs(to - sb.val) < 10) sb.val = to;
     if (G.st.cue.stage >= 4) sb.heat = G.reduce ? 1 : Math.min(1, sb.heat + (dt || 0) / HEAT_MS);   // 自己ベストを超えた：ゆっくり明るくなり、そのまま
-    var shown = comma(sb.val === to ? to : Math.round(sb.val / 10) * 10), key = shown + "|" + sb.heat;
+    // 今日の最高記録を超えている間は、数字が虹色になり、帯がゆっくり横へ流れる（1 周 5 秒。点滅はしない。「動きを減らす」では止めたまま）
+    var flow = sb.heat > 0 && !G.reduce ? performance.now() : 0;
+    var shown = comma(sb.val === to ? to : Math.round(sb.val / 10) * 10), key = shown + "|" + sb.heat + "|" + Math.floor(flow / 90);
     if (key === sb.key || (dt && sb.key && G.clock - sb.at < COUNT_STEP)) return;
     sb.key = key; sb.at = G.clock;
-    LED.board($("score-led"), shown, ledFit(box, shown, BIG), BIG, sb.heat);
+    LED.board($("score-led"), shown, ledFit(box, shown, BIG), BIG, sb.heat, sb.heat > 0 ? flow % 5000 / 5000 : null);
   }
   function updateTime() {
     var sec = Math.ceil(G.m.time / 1000), key = String(sec), box = $("hud-time");
@@ -818,8 +822,8 @@
   function recordMoment() {
     $("sb").classList.add("record");
     Sound.play("newrecord"); vibrate([40, 40, 40, 40, 90]);
-    if (G.m.phase !== "play") note("NEW RECORD!", "自己ベスト更新！", "record", 1900);
-    else { bigText("NEW RECORD!", "record", { sub: "自己ベスト更新！", ms: 1900, pr: 8 }); G.recordUntil = performance.now() + 1425; }
+    if (G.m.phase !== "play") note("NEW RECORD!", "今日の最高記録を更新！", "record", 1900);
+    else { bigText("NEW RECORD!", "record", { sub: "今日の最高記録を更新！", ms: 1900, pr: 8 }); G.recordUntil = performance.now() + 1425; }
     if (window.FX && !G.reduce) {
       var c = FX.centerOf($("score-box")), w = $("score-box").offsetWidth;
       for (var i = 0; i < 6; i++) FX.burst(c.x + w * (i / 5 - 0.5), c.y, 9, 0.55);
