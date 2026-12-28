@@ -990,3 +990,8 @@ body.reduce #scr-title::before { animation: none; }
 .ko.still .ko-num { animation-name: koStill; } .ko.still .ko-go { animation-name: koStillGo; }
 @keyframes koStill { 0% { opacity: 0; } 15%, 100% { opacity: 1; } }
 @keyframes koStillGo { 0% { opacity: 0; } 15%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- ハーフタイムの「後半スタート」は、画面の下に重ねて出す（2026-12-28）。交代する選手が多くても、下へ送らずに押せる ---------- */
+.half-start { position: sticky; bottom: calc(12px + var(--sab)); z-index: 6; flex: none; margin-top: auto; }
+.half-start::before { content: ""; position: absolute; z-index: -1; left: -40px; right: -40px; top: -14px; bottom: calc(-24px - var(--sab)); background: linear-gradient(180deg, transparent, var(--bg) 14px); pointer-events: none; }
+.half-start::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: inherit; box-shadow: inherit; }

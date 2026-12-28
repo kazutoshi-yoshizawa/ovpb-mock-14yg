@@ -398,7 +398,7 @@
     });
     S.save();
     var btn = document.createElement("button");
-    btn.className = "btn btn-main btn-xl wide"; btn.textContent = "後半スタート";
+    btn.className = "btn btn-main btn-xl wide half-start"; btn.textContent = "後半スタート";
     btn.addEventListener("click", function () {
       G.applySubs(match.subs);
       match.court = G.court.slice();
