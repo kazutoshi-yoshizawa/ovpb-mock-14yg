@@ -234,8 +234,8 @@
   G.startHalf = function (half) {
     G.resize(); G.active = true; G.paused = false; G.fx = newFx(); BF.reset(); clearPress();
     G.m.startHalf(half); G.st.cueHold = G.clock + 1200; guide(half === 1);
-    bigText(half === 1 ? "ティップオフ！" : "後半スタート！", "start", { ms: 1200, top: 45 });
-    Sound.play("whistle"); G.updateHud(); updateMvp(); loop.start();
+// 始まりの合図（文字とホイッスル）は、app.js の kickoff（3・2・1・GO! VIKES!）が出す
+    G.updateHud(); updateMvp(); loop.start();
   };
   G.score = function () { return G.m ? G.m.score.score : 0; };
   G.addScore = function (n) { G.m.score.score += n; G.updateHud(); };
