@@ -244,10 +244,14 @@
   function startHalftime() {
     var body = $("half-body");
     var askable = rng() < 0.75 ? match.court : match.crew;                       // 選手を多めに。ヘッドコーチ・バルトは出題しない
+    // 顔写真のない人は出題しない（写真を見て答えるクイズなので。2026-12-28）。場の全員に写真がないときだけ、そのまま出す
+    var shown = askable.filter(function (x) { return x && x.photo && !x.photoMissing; });
+    if (shown.length) askable = shown;
     var m = askable[Math.floor(rng() * askable.length)];
     var fq = DEBUG && (location.search.match(/[?&]quiz=([^&]+)/) || [])[1];   // ?debug=1&quiz=c3（確かめ用）
     if (fq && byId[fq]) m = byId[fq];
-    var q = L.makeQuiz(m, MEMBERS, rng);
+    // まちがいの選択肢にも、顔写真のない人は出さない
+    var q = L.makeQuiz(m, MEMBERS.filter(function (x) { return x.id === m.id || !x.photoMissing; }), rng);
     match.quiz = q;
     body.innerHTML = "<div class='half-score'><small>SCORE</small><b id='half-score-num'>" + G.score().toLocaleString() + "</b></div>" + halfVsHtml();
     var box = document.createElement("div"); box.className = "quiz";
