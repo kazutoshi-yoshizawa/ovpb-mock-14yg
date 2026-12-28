@@ -958,3 +958,9 @@ body.reduce .cd-num.pop { animation-name: cdPopR; }
 
 /* ---------- ゲーム選択ポータルへ戻るボタン（ポータルから来たときだけ出る・2026-12-28） ---------- */
 .title-portal { width: min(90%, 340px); font-size: 15px; padding: 8px 10px; min-height: 44px; }
+
+/* ---------- タイトル画面にメニューをまとめた（2026-12-28）：今のならびの下にボタンを足す。入りきらない画面では下へ送れる ---------- */
+.title-inner { justify-content: safe center; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.title-rank { flex-direction: column; gap: 0; line-height: 1.25; }
+.title-rank small { font-size: 12px; color: var(--sub); font-weight: 700; }
+.title-rank small:empty { display: none; }

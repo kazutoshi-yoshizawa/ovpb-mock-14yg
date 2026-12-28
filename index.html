@@ -26,31 +26,16 @@
       <img class="title-logo" src="assets/logo.png" alt="愛媛オレンジバイキングス" draggable="false">
       <h1 class="title-name"><span class="t-small">はじけ！</span><span class="t-big">オレンジ<br>バイキングス</span></h1>
       <p class="title-sub">選手に当ててはじく、バスケのピンボール</p>
-      <p style="margin:6px 0 0;font-size:11px;color:#8a8a90;">検討用の試作版（非公式）</p>
       <button class="btn btn-main btn-xl" data-act="title-play">プレイ</button>
       <div class="title-row">
+        <button class="btn btn-sub title-rank" data-act="go-records">今日のランキング<small id="home-best"></small></button>
+        <button class="btn btn-sub" data-act="go-howto">遊び方</button>
+      </div>
+      <div class="title-row">
         <button class="btn btn-sub sound-toggle" data-act="sound-toggle">🔊 サウンド ON</button>
-        <button class="btn btn-sub" data-act="go-home">メニュー</button>
+        <button class="btn btn-sub" data-act="go-settings">⚙️ 設定</button>
       </div>
       <button class="btn btn-sub title-portal" data-act="go-portal">‹ ゲーム選択へ</button>
-    </div>
-  </section>
-
-  <!-- ホーム -->
-  <section class="screen" id="scr-home">
-    <header class="bar">
-      <img class="bar-logo" src="assets/logo.png" alt="" draggable="false">
-      <div class="bar-title">ホーム</div>
-      <button class="icon-btn sound-toggle-icon" data-act="sound-toggle" aria-label="サウンド">🔊</button>
-    </header>
-    <div class="scroll home-body">
-      <button class="btn btn-main btn-xl home-play" data-act="play">プレイ</button>
-      <div class="home-grid">
-        <button class="btn btn-tile" data-act="go-records"><span class="tile-ico">🏆</span>今日のランキング<small id="home-best"></small></button>
-        <button class="btn btn-tile" data-act="go-howto"><span class="tile-ico">❓</span>遊び方</button>
-        <button class="btn btn-tile" data-act="go-settings"><span class="tile-ico">⚙️</span>設定</button>
-        <button class="btn btn-tile" data-act="go-portal"><span class="tile-ico">🎮</span>ゲーム選択へ</button>
-      </div>
       <div id="home-game"></div>
     </div>
   </section>
@@ -134,7 +119,7 @@
   <section class="screen" id="scr-result">
     <div class="scroll result-body" id="result-body"></div>
     <footer class="foot two">
-      <button class="btn btn-sub btn-lg" data-act="go-home">ホーム</button>
+      <button class="btn btn-sub btn-lg" data-act="go-home">タイトルへ</button>
       <button class="btn btn-main btn-lg" data-act="play">次の挑戦者</button>
     </footer>
   </section>
@@ -210,7 +195,6 @@
       <div class="splash-foot">
         <span id="splash-note">音が出ます</span>
         <button class="btn btn-sub sound-toggle" data-act="sound-toggle">🔊 サウンド ON</button>
-        <small>検討用の試作版（非公式）</small>
       </div>
     </div>
   </div>
