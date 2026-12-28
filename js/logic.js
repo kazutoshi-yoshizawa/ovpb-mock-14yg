@@ -419,6 +419,9 @@
     block(0, t, t, len, on("a")); block(mid, t, t, len, on("g")); block(low + len, t, t, len, on("d"));
     block(t, 0, len, t, on("f")); block(t, right, len, t, on("b"));
     block(low, 0, len, t, on("e")); block(low, right, len, t, on("c"));
+    // 縦のセグメントが上下とも点いているときは、あいだのつなぎ目も点ける（2026-12-28）。
+    // 「1」が切れた 2 本の点（「:」のよう）に見えず、1 本の棒になる。0・3・4 なども縦の線がつながって読みやすい
+    block(mid, 0, t, t, on("e") && on("f")); block(mid, right, t, t, on("b") && on("c"));
     return { w: len + 2 * t, h: h, dots: dots };
   };
 

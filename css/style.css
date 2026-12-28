@@ -964,3 +964,12 @@ body.reduce .cd-num.pop { animation-name: cdPopR; }
 .title-rank { flex-direction: column; gap: 0; line-height: 1.25; }
 .title-rank small { font-size: 12px; color: var(--sub); font-weight: 700; }
 .title-rank small:empty { display: none; }
+
+/* ---------- タイトル画面の背景に、試合中の画面の静止画を敷く（2026-12-28）。絵は assets/title-bg.jpg（試合中の画面を撮ったもの） ---------- */
+#scr-title { overflow: hidden; background: var(--bg); }
+#scr-title::before { content: ""; position: absolute; inset: -4%; background: url(../assets/title-bg.jpg) center / cover no-repeat; opacity: .62; filter: saturate(1.15); animation: titleShot 24s ease-in-out infinite alternate; }
+@keyframes titleShot { from { transform: scale(1); } to { transform: scale(1.09) translateY(-1.5%); } }
+/* 文字とボタンのうしろだけ暗くして、読めるようにする（まわりは絵が見える） */
+.title-bg { background: radial-gradient(ellipse 78% 60% at 50% 56%, rgba(8,8,10,.9) 0, rgba(8,8,10,.72) 55%, rgba(8,8,10,.18) 100%), linear-gradient(180deg, rgba(237,109,0,.16), transparent 40%); }
+body.reduce #scr-title::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { #scr-title::before { animation: none; } }
